@@ -1,29 +1,41 @@
 import type { Db } from "@tadaboard/db";
-import type { IncomingOrder, IncomingRefund, Money, SalesJob } from "@tadaboard/shared";
+import type { IncomingOrder, IncomingRefund, Money, SaleMessage, SalesJob } from "@tadaboard/shared";
 
 // The sales engine: stores each order and refund once, then counts the day again
 // from what is stored. Counting again, instead of adding, keeps the total right
 // when a message comes twice or late.
 
-export type SaleResult = "saved" | "duplicate";
+export type Outcome = {
+  result: "saved" | "duplicate";
+  accountId: string;
+  /** Only for a new order that counts: the screens then ring. */
+  sale: Omit<SaleMessage, "v" | "type" | "totals"> | null;
+};
 type Transaction = Parameters<Parameters<Db["$transaction"]>[0]>[0];
-type Shop = { id: string; timeZone: string; currency: string };
+type Shop = { id: string; accountId: string; timeZone: string; currency: string };
 
 /** Handles one order or refund from the queue. When it throws, the queue tries again later. */
-export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Promise<SaleResult> {
+export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Promise<Outcome> {
   return db.$transaction(async (tx) => {
     // Locks the store until the end: two sales at the same moment are counted one after the other.
     const [shop] = await tx.$queryRaw<Shop[]>`
-      SELECT s."id", a."timeZone", a."currency"
+      SELECT s."id", s."accountId", a."timeZone", a."currency"
       FROM "store" s JOIN "account" a ON a."id" = s."accountId"
       WHERE s."platform" = 'SHOPIFY' AND s."domain" = ${job.storeDomain}
       FOR UPDATE OF s`;
     if (!shop) throw new Error(`Unknown store: ${job.storeDomain}`);
 
-    const isNew = job.type === "order" ? await saveOrder(tx, shop, job.order) : await saveRefund(tx, shop, job.refund);
-    if (!isNew) return "duplicate";
+    const { accountId } = shop;
+    let sale: Outcome["sale"] = null;
+    if (job.type === "order") {
+      const orderId = await saveOrder(tx, shop, job.order);
+      if (!orderId) return { result: "duplicate", accountId, sale };
+      sale = toSale(orderId, shop, job.order, countTestOrders);
+    } else if (!(await saveRefund(tx, shop, job.refund))) {
+      return { result: "duplicate", accountId, sale };
+    }
     await countDay(tx, shop, job.type === "order" ? job.order.createdAt : job.refund.createdAt, countTestOrders);
-    return "saved";
+    return { result: "saved", accountId, sale };
   });
 }
 
@@ -32,9 +44,29 @@ function toDisplay(order: IncomingOrder, currency: string): Money | undefined {
   return [order.amount, order.shopAmount].find((money) => money.currency === currency);
 }
 
-async function saveOrder(tx: Transaction, shop: Shop, order: IncomingOrder): Promise<boolean> {
+/** What the screens show, or null when the order does not count. Same rules as countDay. */
+function toSale(orderId: string, shop: Shop, order: IncomingOrder, countTestOrders: boolean): Outcome["sale"] {
   const display = toDisplay(order, shop.currency);
-  const { count } = await tx.order.createMany({
+  if (!display || order.amount.minor === 0 || (order.test && !countTestOrders)) return null;
+  const { amount, country, channel, test, createdAt } = order;
+  return {
+    id: `evt_${orderId}`,
+    storeId: shop.id,
+    amount,
+    display,
+    country,
+    channel,
+    items: order.items.map((item) => ({ ...item, image: null })), // The pictures need the products of the shop: later.
+    test,
+    occurredAt: createdAt,
+  };
+}
+
+/** Returns the id of the new order, or nothing when we already have it. */
+async function saveOrder(tx: Transaction, shop: Shop, order: IncomingOrder): Promise<string | undefined> {
+  const display = toDisplay(order, shop.currency);
+  const [saved] = await tx.order.createManyAndReturn({
+    select: { id: true },
     data: {
       storeId: shop.id,
       externalId: order.externalId,
@@ -49,7 +81,7 @@ async function saveOrder(tx: Transaction, shop: Shop, order: IncomingOrder): Pro
     },
     skipDuplicates: true,
   });
-  return count === 1;
+  return saved?.id;
 }
 
 async function saveRefund(tx: Transaction, shop: Shop, refund: IncomingRefund): Promise<boolean> {

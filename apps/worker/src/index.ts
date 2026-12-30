@@ -2,6 +2,8 @@ import { Socket } from "node:net";
 import { openDb } from "@tadaboard/db";
 import { readConfig, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
 import { Worker } from "bullmq";
+import { Redis } from "ioredis";
+import { announce } from "./announce.ts";
 import { handleSale } from "./sales.ts";
 
 function canReach(address: string, defaultPort: number): Promise<boolean> {
@@ -27,11 +29,14 @@ console.log(`PostgreSQL: ${postgres ? "ok" : "NOT REACHABLE"} | Redis: ${redis ?
 if (!postgres || !redis) process.exit(1);
 
 const db = openDb(config.databaseUrl);
+const publisher = new Redis(config.redisUrl, { maxRetriesPerRequest: null });
+publisher.on("error", (error) => console.error("Live messages:", error.message || error.name));
 const worker = new Worker<SalesJob>(
   SALES_QUEUE,
   async (job) => {
-    const result = await handleSale(db, job.data, config.countTestOrders);
-    console.log(`Sale ${result}: ${job.id}`);
+    const outcome = await handleSale(db, job.data, config.countTestOrders);
+    console.log(`Sale ${outcome.result}: ${job.id}`);
+    await announce(db, (channel, message) => publisher.publish(channel, message), outcome);
   },
   { connection: { url: config.redisUrl } },
 );
@@ -44,5 +49,5 @@ console.log("Worker ready");
 
 // Finishes the current sale before it stops.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => void worker.close().then(() => db.$disconnect()).then(() => process.exit(0)));
+  process.once(signal, () => void worker.close().then(() => Promise.all([db.$disconnect(), publisher.quit()])).then(() => process.exit(0)));
 }
