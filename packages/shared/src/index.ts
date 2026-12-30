@@ -1,2 +1,4 @@
-// Types and contracts shared by all apps. The page 5 messages arrive with task A0-4.
+// Types and contracts shared by all apps.
 export { readConfig, type Config } from "./config.ts";
+export type { Money, Sale, ScreenMessage, Settings, Totals } from "./messages.ts";
+export { fakeMessages } from "./fake.ts";
