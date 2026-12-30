@@ -8,6 +8,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@tadaboard/connectors": "*",
     "@tadaboard/db": "*",
     "@tadaboard/shared": "*",
     "bullmq": "^6.9.8",

@@ -111,6 +111,8 @@ model Store {
   /// For example "#ffc83d".
   colour      String
   status      StoreStatus  @default(CONNECTED)
+  /// When the safety check last read all the recent orders of this store.
+  checkedAt   DateTime?    @db.Timestamptz(3)
   createdAt   DateTime     @default(now()) @db.Timestamptz(3)
   account     Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
   credential  Credential?

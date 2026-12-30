@@ -64,7 +64,7 @@
 ## Made during A1-1 (to confirm in review)
 
 - The merchant opens our page inside Shopify, and the page connects the store. We use token exchange, the way Shopify asks for this kind of app.
-- Shopify now requires tokens that expire: 1 hour, plus a refresh token of 90 days. We store both. The code that refreshes them arrives with A2-1, the first task that needs it.
+- Shopify now requires tokens that expire: 1 hour, plus a refresh token of 90 days. We store both. The safety check (A2-1) refreshes them.
 - The tokens are encrypted with AES-256-GCM. The key is `TOKEN_KEY`, in `.env` only. If it is lost, every store must connect again.
 - Each opening of the page renews the token, and restores the order messages if some are missing.
 - The first installation creates the account, with the name, currency and time zone of the shop. Later installations keep the account, its sales and what the user changed.
@@ -136,6 +136,16 @@
 - A sale shows for 5 seconds. The sales that arrive during this time wait, then show together as one big sale: their sum, their number and their countries.
 - The first sale never waits. Another one can wait up to 5.5 seconds, but the day total changes at once.
 - One sound for each card, not for each sale. The big sale has a longer sound.
+
+## Made during A2-1 (to confirm in review)
+
+- The check reads the orders changed since the last good check, with 10 minutes more. After a long stop, it reads all the missed time. Shopify gives the last 60 days only.
+- It leaves an order of less than 2 minutes to its message, which has the products and the sound. A sale found by the check changes the total with no sound, because it is more than 60 seconds old.
+- It also refreshes the token, and asks again for the order messages when some are missing: Shopify stops sending them to an address that does not answer.
+- A store is "broken" only when Shopify refuses our token. After a network problem, the next check tries again. The alert to the team is A2-5.
+- A sale that can never be saved is tried again for one day, then left. The log says which one.
+- The check does not see cancelled orders yet (A2-4).
+- The worker now needs the Shopify settings, `TOKEN_KEY` and `PUBLIC_URL`. Without them it still handles the sales, and says that the check is off.
 
 ## Questions for Arthur
 
