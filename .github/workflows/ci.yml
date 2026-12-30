@@ -16,7 +16,12 @@ jobs:
           POSTGRES_PASSWORD: tadaboard
         ports: ["5433:5432"]
         options: --health-cmd "pg_isready -U tadaboard" --health-interval 2s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6380:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 3s --health-retries 20
     env:
+      REDIS_URL: redis://127.0.0.1:6380
       DATABASE_URL: postgresql://tadaboard:tadaboard@127.0.0.1:5433/tadaboard
     steps:
       - uses: actions/checkout@v7

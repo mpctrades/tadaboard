@@ -5,6 +5,8 @@ import type { Money } from "./messages.ts";
 
 export const SALES_QUEUE = "sales";
 
+export type OrderItem = { title: string; qty: number };
+
 export type IncomingOrder = {
   externalId: string;
   /** Paid by the customer. */
@@ -15,6 +17,8 @@ export type IncomingOrder = {
   country: string | null;
   channel: "online" | "pos";
   test: boolean;
+  /** Shown on the screen, not stored. */
+  items: OrderItem[];
   /** ISO 8601 in UTC. */
   createdAt: string;
 };

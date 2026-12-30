@@ -34,6 +34,7 @@ const order = {
     shop_money: { amount: "105400", currency_code: "KRW" },
   },
   shipping_address: { country_code: "FR" },
+  line_items: [{ title: "Blue mug", quantity: 2 }],
 };
 
 test("reads what the customer paid, and the date in UTC", () => {
@@ -44,6 +45,7 @@ test("reads what the customer paid, and the date in UTC", () => {
     country: "FR",
     channel: "online",
     test: true,
+    items: [{ title: "Blue mug", qty: 2 }],
     createdAt: "2027-01-04T01:15:00.000Z",
   });
 });
@@ -51,6 +53,11 @@ test("reads what the customer paid, and the date in UTC", () => {
 test("a sale in the shop has no shipping address", () => {
   const sale = readShopifyOrder({ ...order, source_name: "pos", shipping_address: null });
   expect(sale).toMatchObject({ channel: "pos", country: null });
+});
+
+test("an order without a readable list of products is still a sale", () => {
+  expect(readShopifyOrder({ ...order, line_items: undefined }).items).toEqual([]);
+  expect(readShopifyOrder({ ...order, line_items: [null, { title: "No quantity" }] }).items).toEqual([]);
 });
 
 test("refuses an order it cannot read, and names only the field", () => {

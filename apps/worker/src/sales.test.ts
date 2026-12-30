@@ -26,7 +26,7 @@ const won = (minor: number) => ({ minor, currency: "KRW" });
 const noon = "2027-01-20T03:00:00.000Z"; // 12:00 in Seoul
 const order = (id: number, change: Partial<IncomingOrder> = {}, storeDomain = SEOUL, countTests = false) => {
   const amount = change.amount ?? won(10_000);
-  const base = { externalId: `gid://shopify/Order/${id}`, amount, shopAmount: amount, country: "KR", channel: "online", test: false, createdAt: noon } as const;
+  const base = { externalId: `gid://shopify/Order/${id}`, amount, shopAmount: amount, country: "KR", channel: "online", test: false, items: [], createdAt: noon } satisfies IncomingOrder;
   return handleSale(db, { platform: "shopify", storeDomain, type: "order", order: { ...base, ...change } }, countTests);
 };
 const refund = (id: number, orderId: number, change: Partial<IncomingRefund> = {}) => {
@@ -40,7 +40,7 @@ const totals = async (domain = SEOUL) =>
   );
 
 test("the same order sent 3 times counts once", async () => {
-  expect((await Promise.all([order(1), order(1), order(1)])).sort()).toEqual(["duplicate", "duplicate", "saved"]);
+  expect((await Promise.all([order(1), order(1), order(1)])).map(({ result }) => result).sort()).toEqual(["duplicate", "duplicate", "saved"]);
   expect(await totals()).toEqual(["2027-01-20 10000 KRW, 1"]);
 });
 
@@ -87,7 +87,7 @@ test("a day of 25 hours is one day", async () => {
 test("a refund lowers the day of the refund, once, and the order still counts", async () => {
   await order(1);
   await refund(1, 1);
-  expect(await refund(1, 1)).toBe("duplicate");
+  expect((await refund(1, 1)).result).toBe("duplicate");
   await refund(2, 1, { createdAt: "2027-01-21T03:00:00Z" });
   expect(await totals()).toEqual(["2027-01-20 6000 KRW, 1", "2027-01-21 -4000 KRW, 0"]);
 });
@@ -101,7 +101,7 @@ test("the refund of a test order does not count", async () => {
 test("a refund that arrives before its order is tried again", async () => {
   await expect(refund(1, 1)).rejects.toThrow("not here yet");
   await order(1);
-  expect(await refund(1, 1)).toBe("saved");
+  expect((await refund(1, 1)).result).toBe("saved");
 });
 
 test("another currency uses the amount of the shop, and 3 part refunds give back all of it", async () => {

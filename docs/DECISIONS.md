@@ -70,6 +70,19 @@
 - The first installation creates the account, with the name, currency and time zone of the shop. Later installations keep the account, its sales and what the user changed.
 - After an uninstall, the token is deleted at once. The sales stay until Shopify asks to erase them (A3-2).
 
+## Made during A1-4 (to confirm in review)
+
+- The TV opens `/api/tv/stream` with its token in the `Authorization` header, never in the address. The browser's own `EventSource` cannot send a header, so the player must read the stream with `fetch` (C1-1).
+- We store only a hash of the token. The screen finds its account from it, so a TV cannot ask for the sales of another account.
+- The worker sends each message through Redis, on one channel for each account. Redis keeps nothing: after any interruption the TV gets a new snapshot, with no sound.
+- A sale that arrives while a TV is disconnected is in its total, but does not ring later.
+- Only a new order that counts rings. A duplicate, a refund, a test order or an order at 0 sends the totals quietly.
+- If the worker stops between saving an order and telling the screens, that order updates the total without ringing.
+- The product names now come with the order, for the screen. They are not stored. The pictures come later.
+- With each ping (25 seconds) we check that the screen still exists, and send new totals after midnight.
+- `soundOn` is always true and `goalPct` is always null until B2-1 and B2-3.
+- The tests also need Redis, also in CI.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

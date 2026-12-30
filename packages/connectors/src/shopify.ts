@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { IncomingOrder, IncomingRefund, Money } from "@tadaboard/shared";
+import type { IncomingOrder, IncomingRefund, Money, OrderItem } from "@tadaboard/shared";
 
 // Reads what Shopify sends. Never read the name, e-mail, phone or street of a shopper.
 
@@ -65,6 +65,15 @@ function totalPrice(payload: unknown, side: "presentment_money" | "shop_money"):
   return { minor: toMinor(text(field(money, "amount"), `total_price_set ${side} amount`), currency), currency };
 }
 
+/** The products, for the screen. An order without a readable list is still a sale. */
+function readItems(lines: unknown): OrderItem[] {
+  if (!Array.isArray(lines)) return [];
+  return lines.slice(0, 20).flatMap((line) => {
+    const [title, qty] = [field(line, "title"), field(line, "quantity")];
+    return typeof title === "string" && typeof qty === "number" ? [{ title: title.slice(0, 200), qty }] : [];
+  });
+}
+
 /** Reads an orders/create message. */
 export function readShopifyOrder(payload: unknown): IncomingOrder {
   const country = field(field(payload, "shipping_address"), "country_code");
@@ -75,6 +84,7 @@ export function readShopifyOrder(payload: unknown): IncomingOrder {
     country: typeof country === "string" && /^[A-Z]{2}$/.test(country) ? country : null,
     channel: field(payload, "source_name") === "pos" ? "pos" : "online",
     test: field(payload, "test") === true,
+    items: readItems(field(payload, "line_items")),
     createdAt: createdAt(payload),
   };
 }

@@ -2,6 +2,7 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
   index("routes/home.tsx"),
+  route("api/tv/stream", "routes/tv-stream.ts"),
   route("shopify", "routes/shopify-app.ts"),
   route("shopify/connect", "routes/shopify-connect.ts"),
   route("webhooks/shopify/app-uninstalled", "routes/shopify-app-uninstalled.ts"),

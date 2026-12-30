@@ -2,6 +2,36 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A1-4, the live stream to the TV (with Claude Code)
+
+### What was done
+
+- `apps/worker`: tells the screens of the account after each order and refund.
+- `apps/web`: `/api/tv/stream`, one open connection for each TV: a snapshot first, then the messages, and a ping every 25 seconds.
+- `packages/db`: reads the totals of today for an account.
+- `packages/connectors`: reads the product names of an order.
+- CI starts Redis for the tests.
+
+### Checked
+
+- 15 new tests with a real PostgreSQL and a real Redis: tokens, two accounts, a sale during the connection, Redis away, midnight, a removed screen, and a TV that does not read.
+- The tests fail for each of 9 mistakes put in the code on purpose.
+- The whole path on a throwaway database, with signed fake orders: a sale reaches the client in less than 0.1 second. The totals are right after a restart of the worker, a restart of the website, and a lost connection. No old sale rings.
+- No customer detail in the messages or in the log.
+
+### Good to know
+
+- The test store still sends its orders without the product names. Opening the app page in Shopify, with the tunnel on, adds them.
+
+### Not checked yet
+
+- A real TV, and an order of the real test store. Both come with C1-1.
+- The stream through the tunnel or a server on the internet.
+
+### Next
+
+- C1-1: the pairing code on the TV, and the player connected to the stream.
+
 ## 30 December 2026: A1-1, connect a Shopify store (with Claude Code)
 
 ### What was done
@@ -26,10 +56,6 @@ What was done, why, and how it was checked. Newest first.
 ### Not checked yet
 
 - A store outside our Shopify organization.
-
-### Next
-
-- A1-4: the live stream to the TV.
 
 ## 30 December 2026: A1-3, the sales engine (with Claude Code)
 

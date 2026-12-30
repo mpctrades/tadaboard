@@ -6,14 +6,8 @@ import {
   StaleIdToken,
   type WebhookWish,
 } from "@tadaboard/connectors";
-import { encrypt, openDb, type Db } from "@tadaboard/db";
-
-let shared: Db | undefined;
-export function database(): Db {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("Missing setting: DATABASE_URL. See .env.example");
-  return (shared ??= openDb(url));
-}
+import { encrypt, type Db } from "@tadaboard/db";
+import { database } from "./database.server.ts";
 
 /** The messages we ask for, with only the fields we read. The full ones hold customer data. */
 export function webhookWishes(publicUrl: string): WebhookWish[] {
@@ -22,7 +16,7 @@ export function webhookWishes(publicUrl: string): WebhookWish[] {
     {
       topic: "ORDERS_CREATE",
       uri: to("orders-create"),
-      includeFields: ["admin_graphql_api_id", "created_at", "test", "source_name", "total_price_set", "shipping_address.country_code"],
+      includeFields: ["admin_graphql_api_id", "created_at", "test", "source_name", "total_price_set", "shipping_address.country_code", "line_items.title", "line_items.quantity"],
     },
     {
       topic: "REFUNDS_CREATE",

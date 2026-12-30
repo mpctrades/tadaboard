@@ -2,6 +2,7 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/client.ts";
 
 export { decrypt, encrypt } from "./secret.ts";
+export { readTotals } from "./totals.ts";
 
 export type Db = PrismaClient;
 
