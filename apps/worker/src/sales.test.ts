@@ -1,34 +1,15 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { openDb, type Db } from "@tadaboard/db";
+import type { Db } from "@tadaboard/db";
+import { openTestDb } from "@tadaboard/db/test-db";
 import type { IncomingOrder, IncomingRefund } from "@tadaboard/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { handleSale } from "./sales.ts";
 
-// Uses its own empty database, removed at the end. Never touches the real one.
-const name = `tadaboard_test_${process.pid}`;
-let admin: Db;
 let db: Db;
-
+let remove: (() => Promise<void>) | undefined;
 beforeAll(async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error("Missing setting: DATABASE_URL. See .env.example");
-  admin = openDb(url);
-  await admin.$executeRawUnsafe(`CREATE DATABASE "${name}"`);
-  const testUrl = new URL(url);
-  testUrl.pathname = name;
-  execFileSync("npm", ["run", "migrate"], {
-    cwd: fileURLToPath(new URL("../../../packages/db", import.meta.url)),
-    env: { ...process.env, DATABASE_URL: testUrl.href },
-  });
-  db = openDb(testUrl.href);
+  ({ db, remove } = await openTestDb());
 }, 60_000);
-
-afterAll(async () => {
-  await db?.$disconnect();
-  await admin?.$executeRawUnsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
-  await admin?.$disconnect();
-});
+afterAll(() => remove?.());
 
 const SEOUL = "seoul.myshopify.com";
 const addStore = (domain: string, timeZone: string, currency: string) =>

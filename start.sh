@@ -10,6 +10,7 @@ if ! docker info >/dev/null 2>&1; then
   echo "Docker is not running. Install and open Docker Desktop, then try again."; exit 1
 fi
 [ -f .env ] || cp .env.example .env
+grep -q '^TOKEN_KEY=.' .env || printf '\nTOKEN_KEY=%s\n' "$(openssl rand -base64 32)" >> .env
 npm install
 npm run db:up
 npm run db:migrate

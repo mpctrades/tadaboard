@@ -2,6 +2,9 @@ import { index, route, type RouteConfig } from "@react-router/dev/routes";
 
 export default [
   index("routes/home.tsx"),
+  route("shopify", "routes/shopify-app.ts"),
+  route("shopify/connect", "routes/shopify-connect.ts"),
+  route("webhooks/shopify/app-uninstalled", "routes/shopify-app-uninstalled.ts"),
   route("webhooks/shopify/orders-create", "routes/shopify-orders-create.ts"),
   route("webhooks/shopify/refunds-create", "routes/shopify-refunds-create.ts"),
 ] satisfies RouteConfig;

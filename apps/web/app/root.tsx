@@ -1,5 +1,8 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
+// No other site may show our pages in a frame. The page inside Shopify sets its own rule.
+export const headers = () => ({ "Content-Security-Policy": "frame-ancestors 'none';" });
+
 export default function Root() {
   return (
     <html lang="en">
