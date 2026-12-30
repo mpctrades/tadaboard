@@ -1,11 +1,10 @@
-import type { ScreenMessage, Settings, Totals } from "@tadaboard/shared";
+import type { SaleMessage, ScreenMessage, Settings, Totals } from "@tadaboard/shared";
 import { formatMoney } from "./money.ts";
+import { createSaleQueue } from "./sale-queue.ts";
 import { createSeen, isOld } from "./seen.ts";
 import { playChime } from "./sound.ts";
 
 // What the TV draws. The themes replace this with C1-2.
-
-const SALE_SHOWN = 5000; // ms
 
 const find = (id: string): HTMLElement => {
   const element = document.getElementById(id);
@@ -17,7 +16,7 @@ const countryNames = new Intl.DisplayNames("en", { type: "region" });
 const isNewSale = createSeen();
 let currency = "";
 let soundOn = true;
-let hideSale: ReturnType<typeof setTimeout> | undefined;
+const sales = createSaleQueue({ onShow: showSales, onHide: () => saleCard.classList.remove("show") });
 
 export function showCode(code: string) {
   // Two groups of 3 are easier to read from far away.
@@ -28,7 +27,7 @@ export function showCode(code: string) {
 /** Removes the sales from the screen. */
 export function clearScreen() {
   find("store").textContent = "";
-  saleCard.classList.remove("show");
+  sales.clear();
   document.body.className = "starting";
 }
 
@@ -47,6 +46,20 @@ function showTotals({ today, orders }: Totals) {
   find("orders").textContent = `${orders} ${orders === 1 ? "order" : "orders"}`;
 }
 
+/** One sale, or several sales as one big sale. */
+function showSales(group: SaleMessage[]) {
+  const big = group.length > 1;
+  const minor = group.reduce((sum, { display }) => sum + display.minor, 0);
+  const countries = [...new Set(group.map(({ country }) => country && countryNames.of(country)).filter(Boolean))];
+  const products = group.flatMap(({ items }) => items.map(({ title, qty }) => `${qty} × ${title}`));
+  const details = big ? [`${group.length} sales`, ...countries] : [...countries, products.join(", ")];
+  find("sale-total").textContent = `+ ${formatMoney({ minor, currency: group[0]!.display.currency })}`;
+  find("sale-products").textContent = details.filter(Boolean).join(" · ");
+  saleCard.classList.toggle("big", big);
+  saleCard.classList.add("show");
+  if (soundOn) playChime(big);
+}
+
 export function show(message: ScreenMessage, now: number) {
   switch (message.type) {
     case "snapshot":
@@ -54,20 +67,11 @@ export function show(message: ScreenMessage, now: number) {
       showTotals(message.totals);
       document.body.className = "playing";
       return;
-    case "sale": {
+    case "sale":
       if (!isNewSale(message.id)) return;
       showTotals(message.totals);
-      if (isOld(message.occurredAt, now)) return;
-      const products = message.items.map(({ title, qty }) => `${qty} × ${title}`).join(", ");
-      const country = message.country && countryNames.of(message.country);
-      find("sale-total").textContent = `+ ${formatMoney(message.display)}`;
-      find("sale-products").textContent = [country, products].filter(Boolean).join(" · ");
-      saleCard.classList.add("show");
-      clearTimeout(hideSale);
-      hideSale = setTimeout(() => saleCard.classList.remove("show"), SALE_SHOWN);
-      if (soundOn) playChime();
+      if (!isOld(message.occurredAt, now)) sales.add(message);
       return;
-    }
     case "totals":
       return showTotals(message.totals);
     case "settings":

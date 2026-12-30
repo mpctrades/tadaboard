@@ -27,3 +27,4 @@
 | B1-3 | In review | A page shows the TVs and their status, adds one with its code, renames and removes it. A removed TV stops at once. Left: a real TV, review |
 | B1-2 | In review | A page shows the stores and their status, and changes their name and colour. An owner adds a second store with a link by e-mail. Left: the real Shopify, review |
 | B1-4 | In review | The page inside Shopify shows the plan, the store and the TVs, and opens the dashboard. Tested in the real Shopify. Left: review |
+| C1-3 | In review | 10 orders in 5 seconds show the first sale, then one big sale, with the right total. Left: a real Google TV, review |

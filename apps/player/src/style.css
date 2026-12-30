@@ -71,6 +71,17 @@ main {
   font-size: 8vh;
   font-weight: 700;
 }
+/* Several sales together: a bigger amount, in a frame. */
+#sale.big {
+  align-items: center;
+  text-align: center;
+  background: #f4f1e6;
+  box-shadow: 0 0 0 1.5vh #ffc83d;
+}
+#sale.big #sale-total {
+  font-size: min(13vh, 9vw);
+  line-height: 1.1;
+}
 @media (prefers-reduced-motion: reduce) {
   #sale {
     transition: none;
