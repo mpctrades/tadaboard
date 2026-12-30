@@ -3,6 +3,7 @@
 import { fakeMessages, type ScreenMessage, type Settings, type Totals } from "@tadaboard/shared";
 import { formatMoney } from "./money.ts";
 import { createSeen } from "./seen.ts";
+import { playChime } from "./sound.ts";
 
 const find = (id: string): HTMLElement => {
   const element = document.getElementById(id);
@@ -38,6 +39,7 @@ function show(message: ScreenMessage): number {
       find("sale-total").textContent = `+ ${formatMoney(message.display)}`;
       find("sale-products").textContent = [country, products].filter(Boolean).join(" · ");
       saleCard.classList.add("show");
+      playChime();
       showTotals(message.totals);
       return 5000;
     }

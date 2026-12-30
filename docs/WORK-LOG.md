@@ -2,6 +2,22 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: C0-3, a small Google TV app (with Claude Code)
+
+### What was done
+
+- `apps/google-tv`: an Android TV app that opens the player on the whole screen. If the player cannot be reached, it shows a message and tries again every 5 seconds.
+- `apps/player`: a short chime at each sale. In a normal web browser it stays silent until someone clicks the page.
+
+### Checked
+
+- On an Android 16 phone emulator: Android measured the chime at each sale, with no touch on the screen.
+- Home key: the page is emptied. Back key: the app closes. Page crash: the player comes back. Player not reachable, then back: it reconnects.
+
+### Not checked yet
+
+- A real Google TV or stick: speed, sound on the TV, the remote control, and the app in the launcher.
+
 ## 30 December 2026: A1-2, orders and refunds in the queue (with Claude Code)
 
 ### What was done
