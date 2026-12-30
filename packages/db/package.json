@@ -1,0 +1,13 @@
+{
+  "name": "@tadaboard/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "migrate": "prisma migrate deploy",
+    "typecheck": "prisma validate && tsc -p ."
+  },
+  "devDependencies": {
+    "prisma": "^7.10.1"
+  }
+}

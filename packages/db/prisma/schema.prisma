@@ -1,0 +1,219 @@
+// The tables of page 4 of the war plan. Rules from docs/DECISIONS.md:
+// - No name, e-mail, phone or street of a shopper in any table.
+// - Money is a whole number in the smallest unit, plus the currency.
+// - Every query must filter by account.
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Plan {
+  SOLO
+  MULTI
+  PRO
+}
+
+/// One customer of Tadaboard.
+model Account {
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  /// Decides when a day starts and ends. For example "Asia/Seoul".
+  timeZone     String
+  /// Currency of the totals, ISO 4217. For example "KRW".
+  currency     String        @db.Char(3)
+  plan         Plan          @default(SOLO)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  users        User[]
+  stores       Store[]
+  screens      Screen[]
+  settings     Settings?
+  subscription Subscription?
+
+  @@map("account")
+}
+
+enum Role {
+  OWNER
+  MEMBER
+}
+
+/// A person who logs in to our website. Never a shopper.
+model User {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String   @db.Uuid
+  email     String   @unique
+  role      Role     @default(MEMBER)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@map("user")
+}
+
+enum Platform {
+  SHOPIFY
+}
+
+enum StoreStatus {
+  CONNECTED
+  /// The connection stopped working, for example a refused token.
+  BROKEN
+  DISCONNECTED
+}
+
+/// A shop connected to an account.
+model Store {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId   String       @db.Uuid
+  platform    Platform
+  /// For example "demo.myshopify.com".
+  domain      String
+  name        String
+  /// For example "#ffc83d".
+  colour      String
+  status      StoreStatus  @default(CONNECTED)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  account     Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  credential  Credential?
+  orders      Order[]
+  dailyTotals DailyTotal[]
+
+  @@unique([platform, domain])
+  @@index([accountId])
+  @@map("store")
+}
+
+/// The access token of a store. Always encrypted before it is saved.
+model Credential {
+  storeId        String @id @db.Uuid
+  encryptedToken String
+  store          Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@map("credential")
+}
+
+enum Channel {
+  ONLINE
+  POS
+}
+
+/// Every order received. It counts as a sale only if it is not a test, not
+/// cancelled, and its amount is above 0.
+model Order {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId         String    @db.Uuid
+  /// Order id in the shop. With storeId, it stops the same order counting twice.
+  externalId      String
+  /// Paid by the customer.
+  amount          BigInt
+  currency        String    @db.Char(3)
+  /// The same amount in the account currency. The totals use this one.
+  displayAmount   BigInt
+  displayCurrency String    @db.Char(3)
+  /// Two letters, for example "FR".
+  country         String?   @db.Char(2)
+  channel         Channel
+  isTest          Boolean   @default(false)
+  /// When the order was created in the shop. This decides its day.
+  createdAt       DateTime  @db.Timestamptz(3)
+  cancelledAt     DateTime? @db.Timestamptz(3)
+  store           Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  refunds         Refund[]
+
+  @@unique([storeId, externalId])
+  @@index([storeId, createdAt])
+  @@map("order")
+}
+
+/// Money given back, in the two currencies of its order. It lowers the total
+/// of the day of the refund, not the day of the order.
+model Refund {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  orderId       String   @db.Uuid
+  externalId    String
+  amount        BigInt
+  displayAmount BigInt
+  createdAt     DateTime @db.Timestamptz(3)
+  order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, externalId])
+  @@index([createdAt])
+  @@map("refund")
+}
+
+/// Sales minus refunds of one store for one day of the account.
+model DailyTotal {
+  storeId  String   @db.Uuid
+  day      DateTime @db.Date
+  /// In the account currency. Can be below zero.
+  amount   BigInt
+  currency String   @db.Char(3)
+  orders   Int
+  store    Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
+
+  @@id([storeId, day])
+  @@map("daily_total")
+}
+
+/// A TV connected to an account.
+model Screen {
+  id          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId   String       @db.Uuid
+  name        String
+  themeId     String
+  /// Hash of the screen token, never the token. Empty until the TV collects it.
+  tokenHash   String?      @unique
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  account     Account      @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  pairingCode PairingCode?
+  settings    Settings?
+
+  @@index([accountId])
+  @@map("screen")
+}
+
+/// The 6 characters shown on a new TV, valid 10 minutes.
+model PairingCode {
+  code       String   @id @db.Char(6)
+  /// Hash of the secret that only the TV knows.
+  secretHash String   @unique
+  expiresAt  DateTime @db.Timestamptz(3)
+  /// Set when a user accepts the code.
+  screenId   String?  @unique @db.Uuid
+  screen     Screen?  @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@map("pairing_code")
+}
+
+/// Settings of an account, or of one screen. Exactly one of the two ids is set:
+/// the migration checks it, because Prisma cannot say it here.
+model Settings {
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String?  @unique @db.Uuid
+  screenId  String?  @unique @db.Uuid
+  data      Json
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  screen    Screen?  @relation(fields: [screenId], references: [id], onDelete: Cascade)
+
+  @@map("settings")
+}
+
+enum PaymentProvider {
+  SHOPIFY
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  CANCELLED
+}
+
+model Subscription {
+  accountId String             @id @db.Uuid
+  plan      Plan
+  provider  PaymentProvider
+  status    SubscriptionStatus
+  account   Account            @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@map("subscription")
+}

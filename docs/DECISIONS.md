@@ -18,6 +18,14 @@
 - Local PostgreSQL uses port 5433 and Redis 6380, to avoid a clash with other installs.
 - Prisma is added in A0-4, with the database schema.
 
+## Made during A0-4 (to confirm in review)
+
+- The messages in `packages/shared` follow page 5 of the war plan, and the 11 tables follow page 4.
+- Prisma stays on version 7. Version 8 is a new design, and its setup guide targets PostgreSQL 18; we use 16.
+- The database has its own package, `packages/db`, so it never reaches the code of the TV screen.
+- Test, cancelled and 0-amount orders are stored but do not count. If an order is cancelled later, it can then leave the total.
+- An order and its refunds are stored twice: as paid by the customer, and in the account currency. The totals use the second one.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
@@ -26,7 +34,9 @@
 
 ## Questions for the team (A0-4)
 
-- What exactly do the `snapshot`, `totals` and `settings` messages contain? Proposal in `packages/shared/src/messages.ts`, to check against page 5 of the plan.
-- Is a separate `sale` message right for the sound and the show? The proposal assumes yes.
-- Does an order still count in `orders` after a full refund? The proposal assumes yes.
-- When an order is in another currency, does the screen show that currency or the one of the account?
+Page 5 does not answer these. The code holds a small proposal, marked `PROPOSAL`.
+
+- What do `snapshot` and `settings` contain? Proposal: `snapshot` = settings + totals; `settings` = account name, currency, theme, sound on or off.
+- Is `goalPct` null when there is no goal, and `image` null when a product has none? Proposal: yes.
+- Does an order still count in `orders` after a full refund? Proposal: yes.
+- Which user roles exist? Proposal: owner and member.

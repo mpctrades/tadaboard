@@ -1,45 +1,69 @@
-// PROPOSAL (A0-4): the messages the server sends to the TV screen.
-// To check against page 5 of the plan before anyone depends on it.
+// The contract between the server and the screens: page 5 of the war plan.
+// A change here needs the agreement of A, B and C.
 // Rule: no customer name, e-mail, phone or street in any message.
 
-/** Whole number in the smallest unit: 1250 EUR = 12.50 euros, 1250 JPY = 1250 yen. */
-export type Money = { amount: number; currency: string };
+/** Whole number in the smallest unit: 12400 EUR = 124.00 euros, 12400 KRW = 12,400 won. */
+export type Money = { minor: number; currency: string };
 
-/** The numbers for one day, in the time zone and currency of the account. */
+/** Today's numbers. Amounts are in the smallest unit of the account currency. */
 export type Totals = {
-  /** The day, as YYYY-MM-DD. */
-  day: string;
-  /** Sales of the day minus refunds made that day. Can be below zero. */
-  net: Money;
-  /** How many orders count for the day. */
+  today: number;
   orders: number;
+  average: number;
+  /** PROPOSAL: null when the account has no goal. */
+  goalPct: number | null;
 };
 
-/** What the account chose for its screen. */
+/** PROPOSAL: page 5 does not say what the settings contain. */
 export type Settings = {
-  storeName: string;
-  /** For example "Asia/Seoul". */
-  timeZone: string;
+  accountName: string;
+  /** The account currency, for every amount in Totals. */
+  currency: string;
   themeId: string;
   soundOn: boolean;
 };
 
-/** One new sale: starts the sound and the show. */
-export type Sale = {
-  /** Unique, so the screen never shows the same sale twice. */
+/** On connection and reconnection. Show everything, with no sound. */
+export type SnapshotMessage = { v: 1; type: "snapshot"; settings: Settings; totals: Totals };
+
+/** New order: sound, animation, new totals. No sound if older than 60 seconds. */
+export type SaleMessage = {
+  v: 1;
+  type: "sale";
+  /** Unique, used to ignore duplicates. */
   id: string;
-  /** When the order was created, ISO 8601 in UTC. */
-  createdAt: string;
-  total: Money;
-  products: { title: string; quantity: number }[];
+  storeId: string;
+  /** Paid by the customer. */
+  amount: Money;
+  /** The same amount in the account currency. */
+  display: Money;
+  /** Two letters, for example "FR". */
+  country: string | null;
+  channel: "online" | "pos";
+  /** PROPOSAL: image is null when the product has none. */
+  items: { title: string; qty: number; image: string | null }[];
+  test: boolean;
+  /** ISO 8601 in UTC. */
+  occurredAt: string;
+  totals: Totals;
 };
 
+/** Refund, cancel or correction. Update the numbers quietly. */
+export type TotalsMessage = { v: 1; type: "totals"; totals: Totals };
+
+/** The user changed something. Apply it with no reload. */
+export type SettingsMessage = { v: 1; type: "settings"; settings: Settings };
+
+/** The screen was removed. Delete its token and show a new code. */
+export type RevokedMessage = { v: 1; type: "revoked" };
+
+/** Every 25 seconds. If nothing arrives for 60 seconds, reconnect. */
+export type PingMessage = { v: 1; type: "ping" };
+
 export type ScreenMessage =
-  /** Everything the screen needs. Sent first, and after each reconnection. */
-  | { type: "snapshot"; settings: Settings; totals: Totals }
-  /** One sale. The new totals arrive in their own message. */
-  | { type: "sale"; sale: Sale }
-  /** Replaces the old totals: after a sale, a refund or a new day. */
-  | { type: "totals"; totals: Totals }
-  /** Replaces the old settings. */
-  | { type: "settings"; settings: Settings };
+  | SnapshotMessage
+  | SaleMessage
+  | TotalsMessage
+  | SettingsMessage
+  | RevokedMessage
+  | PingMessage;
