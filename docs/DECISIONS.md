@@ -32,7 +32,8 @@
 - We read the text id (`admin_graphql_api_id`) of an order. The number `id` is too long for JavaScript, which would change its last digits.
 - `amount` is `presentment_money`: what the customer paid.
 - The Shopify app must use `include_fields`, so names, e-mails, phones and streets never reach our server.
-- For A0-3: Shopify does not list the country among the protected address fields. A real order must still prove that it arrives.
+- **A0-3, answer: yes, the shipping country arrives without address access.** Tested on 30 December 2026 on the test store, API version 2026-10. The app had Level 1 customer data only, with no access to name, e-mail, phone or address, and received `KR`.
+- An order made by hand in the Shopify admin arrives with `test: false`, even in a test store. It is read as an `online` sale.
 
 ## Questions for Arthur
 

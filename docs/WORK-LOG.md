@@ -16,13 +16,22 @@ What was done, why, and how it was checked. Newest first.
 - Signed fake orders sent to the running website.
 - The Shopify rules were read on shopify.dev, API version 2026-10.
 
+- A real order from the Shopify test store, on 30 December: 45,000 KRW, country `KR`. It was logged 4 seconds after it was made, with no customer detail.
+
+### Good to know
+
+- The test app has `read_orders` and `read_products` only, and Level 1 customer data.
+- To receive orders on a Mac, Shopify needs a public address. The free Cloudflare addresses did not work. A named Cloudflare tunnel on our own domain did.
+- The test connection was removed after the test. A1-2 will create the lasting one.
+
 ### Not checked yet
 
-- A real order from a Shopify test store. A0-2 is finished only after that.
+- An order paid through the online shop, a POS order, and an order in another currency.
+- The 9 data protection questions in the settings of the Shopify app are not answered. They are needed before the app goes to review.
 
 ### Next
 
-- Create the Shopify test app, with `read_orders` and `read_products` only, and ask for access to protected customer data in its settings.
+- A1-2: put the orders in the queue, and add refunds.
 
 ## 30 December 2026: A0-4, messages and database from the war plan (with Claude Code)
 
