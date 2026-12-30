@@ -26,6 +26,14 @@
 - Test, cancelled and 0-amount orders are stored but do not count. If an order is cancelled later, it can then leave the total.
 - An order and its refunds are stored twice: as paid by the customer, and in the account currency. The totals use the second one.
 
+## Made during A0-2 (to confirm in review)
+
+- Shopify sends orders to `/webhooks/shopify/orders-create`. A false signature gets 401. An order we cannot read gets 422, so Shopify sends it again.
+- We read the text id (`admin_graphql_api_id`) of an order. The number `id` is too long for JavaScript, which would change its last digits.
+- `amount` is `presentment_money`: what the customer paid.
+- The Shopify app must use `include_fields`, so names, e-mails, phones and streets never reach our server.
+- For A0-3: Shopify does not list the country among the protected address fields. A real order must still prove that it arrives.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

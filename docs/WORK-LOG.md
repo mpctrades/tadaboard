@@ -2,6 +2,28 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A0-2, receive a Shopify order (with Claude Code)
+
+### What was done
+
+- `packages/connectors`: checks the Shopify signature, and reads only the id, amount, country, channel, test flag and date of an order.
+- `apps/web`: the address `/webhooks/shopify/orders-create` logs each real order.
+- New setting `SHOPIFY_CLIENT_SECRET`. The real value goes in `.env` only.
+
+### Checked
+
+- Tests: true and false signatures, prices in EUR, USD and KRW, an order it cannot read, and no customer detail in the log.
+- Signed fake orders sent to the running website.
+- The Shopify rules were read on shopify.dev, API version 2026-10.
+
+### Not checked yet
+
+- A real order from a Shopify test store. A0-2 is finished only after that.
+
+### Next
+
+- Create the Shopify test app, with `read_orders` and `read_products` only, and ask for access to protected customer data in its settings.
+
 ## 30 December 2026: A0-4, messages and database from the war plan (with Claude Code)
 
 ### What was done

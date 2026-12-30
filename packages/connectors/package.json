@@ -4,5 +4,6 @@
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",
-  "scripts": { "typecheck": "tsc -p ." }
+  "scripts": { "typecheck": "tsc -p ." },
+  "dependencies": { "@tadaboard/shared": "*" }
 }
