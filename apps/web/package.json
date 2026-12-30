@@ -9,6 +9,7 @@
     "typecheck": "react-router typegen && tsc -p ."
   },
   "dependencies": {
+    "@tadaboard/connectors": "*",
     "@react-router/node": "^7.18.8",
     "isbot": "^5.2.11",
     "react": "^19.3.1",
