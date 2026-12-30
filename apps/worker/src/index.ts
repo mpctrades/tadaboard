@@ -1,8 +1,8 @@
 import { Socket } from "node:net";
-import { readConfig } from "@tadaboard/shared";
+import { readConfig, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
+import { Worker } from "bullmq";
+import { handleSale } from "./sales.ts";
 
-// Skeleton only: checks that PostgreSQL and Redis can be reached, then waits.
-// The queue and the sales engine arrive in sprint 1.
 function canReach(address: string, defaultPort: number): Promise<boolean> {
   const { hostname, port } = new URL(address);
   return new Promise((resolve) => {
@@ -24,5 +24,18 @@ const [postgres, redis] = await Promise.all([
 ]);
 console.log(`PostgreSQL: ${postgres ? "ok" : "NOT REACHABLE"} | Redis: ${redis ? "ok" : "NOT REACHABLE"}`);
 if (!postgres || !redis) process.exit(1);
+
+const worker = new Worker<SalesJob>(SALES_QUEUE, (job) => handleSale(job.data), {
+  connection: { url: config.redisUrl },
+});
+worker.on("error", (error) => console.error("Queue error:", error.message || error.name));
+worker.on("failed", (job, error) =>
+  console.error(`Sale failed: ${job?.id}, attempt ${job?.attemptsMade}:`, error.message),
+);
+await worker.waitUntilReady();
 console.log("Worker ready");
-setInterval(() => {}, 60_000); // Keeps the process open until the queue exists.
+
+// Finishes the current sale before it stops.
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.once(signal, () => void worker.close().then(() => process.exit(0)));
+}

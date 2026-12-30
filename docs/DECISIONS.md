@@ -35,6 +35,14 @@
 - **A0-3, answer: yes, the shipping country arrives without address access.** Tested on 30 December 2026 on the test store, API version 2026-10. The app had Level 1 customer data only, with no access to name, e-mail, phone or address, and received `KR`.
 - An order made by hand in the Shopify admin arrives with `test: false`, even in a test store. It is read as an `online` sale.
 
+## Made during A1-2 (to confirm in review)
+
+- The website checks the signature, puts the order or refund in the queue (BullMQ, in Redis), and answers. The worker does the rest.
+- If Redis does not answer in 3 seconds, the website answers 503, so Shopify sends the message again.
+- The Shopify id of the order or refund is the job id, so a message sent again is queued once. Finished jobs are remembered for 2 days, failed jobs for 14. A1-3 must also refuse duplicates in the database.
+- Refunds arrive at `/webhooks/shopify/refunds-create`. The amount is the sum of the refund transactions, successful or pending. A refund that gives no money back is ignored.
+- Shopify sends the order id of a refund as a number that is too long for JavaScript. We keep it as a text.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
