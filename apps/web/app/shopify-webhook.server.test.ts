@@ -11,7 +11,7 @@ const order = JSON.stringify({
   created_at: "2027-01-05T09:00:00+09:00",
   source_name: "web",
   test: false,
-  total_price_set: { presentment_money: { amount: "124.00", currency_code: "EUR" } },
+  total_price_set: { presentment_money: { amount: "124.00", currency_code: "EUR" }, shop_money: { amount: "210000", currency_code: "KRW" } },
   customer: shopper,
   shipping_address: { ...shopper, country_code: "FR" },
 });

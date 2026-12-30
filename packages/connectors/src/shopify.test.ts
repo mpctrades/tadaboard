@@ -30,8 +30,8 @@ const order = {
   test: true,
   source_name: "web",
   total_price_set: {
-    shop_money: { amount: "105400", currency_code: "KRW" },
     presentment_money: { amount: "62.00", currency_code: "EUR" },
+    shop_money: { amount: "105400", currency_code: "KRW" },
   },
   shipping_address: { country_code: "FR" },
 };
@@ -40,6 +40,7 @@ test("reads what the customer paid, and the date in UTC", () => {
   expect(readShopifyOrder(order)).toEqual({
     externalId: "gid://shopify/Order/820982911946154508",
     amount: { minor: 6200, currency: "EUR" },
+    shopAmount: { minor: 105400, currency: "KRW" },
     country: "FR",
     channel: "online",
     test: true,

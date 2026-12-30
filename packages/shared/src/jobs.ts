@@ -9,6 +9,8 @@ export type IncomingOrder = {
   externalId: string;
   /** Paid by the customer. */
   amount: Money;
+  /** The same amount in the currency of the shop, converted by the platform. */
+  shopAmount: Money;
   /** Two letters, for example "FR". */
   country: string | null;
   channel: "online" | "pos";
