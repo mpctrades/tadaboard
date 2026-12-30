@@ -4,7 +4,7 @@
 
 | Task | Status | Note |
 |---|---|---|
-| A0-1 | In progress | Skeleton written. Left: test with Docker, run CI on GitHub, run on each Mac, review |
+| A0-1 | In progress | Skeleton written and on GitHub, CI passes. Left: test with Docker, add `CLAUDE.md`, run on each Mac, review |
 | A0-2 | Not started | Needs Shopify Partner access |
 | A0-3 | Not started | |
 | A0-4 | Not started | B and C need the shared types early |

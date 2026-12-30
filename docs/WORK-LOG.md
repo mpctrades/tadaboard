@@ -2,6 +2,33 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A0-1, first push and CI (with Claude Code)
+
+### What was done
+
+- The first commit was pushed to `main` on GitHub.
+- `actions/checkout` and `actions/setup-node` went from v4 to v7, because v4 uses Node 20, which GitHub has deprecated.
+
+### Checked
+
+- CI on GitHub passes: install, type check, test and build. It passed before and after the version change.
+- The Node 20 warning is gone.
+
+### Problem found and fixed
+
+The push was refused twice. The first GitHub account had read access only. The second login did not have the `workflow` permission, which GitHub needs when a push contains a CI file.
+
+### Not checked yet
+
+- The real PostgreSQL and Redis: Docker is still not installed on this Mac.
+
+### Next
+
+1. Install Docker Desktop, then run `./start.sh`.
+2. Put `CLAUDE.md` from Arthur at the root.
+3. Run the project on each Mac and do the review.
+4. Do A0-4 (shared types), so B and C can work with fake data.
+
 ## 30 December 2026: A0-1, project skeleton (with Claude Code)
 
 ### What was created
