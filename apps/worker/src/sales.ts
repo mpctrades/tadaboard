@@ -17,17 +17,7 @@ type Shop = { id: string; timeZone: string; currency: string };
 /** Handles one order or refund from the queue. When it throws, the queue tries again later. */
 export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Promise<Outcome> {
   return db.$transaction(async (tx) => {
-    // Locks the store until the end: two sales at the same moment are counted one after the other.
-    const [store] = await tx.$queryRaw<{ id: string; accountId: string }[]>`
-      SELECT "id", "accountId" FROM "store"
-      WHERE "platform" = 'SHOPIFY' AND "domain" = ${job.storeDomain}
-      FOR UPDATE`;
-    if (!store) throw new Error(`Unknown store: ${job.storeDomain}`);
-    const { accountId } = store;
-    // Read after the lock: the time zone may have changed while we waited.
-    const { timeZone, currency } = await tx.account.findUniqueOrThrow({ where: { id: accountId } });
-    const shop: Shop = { id: store.id, timeZone, currency };
-
+    const { accountId, shop } = await lockStore(tx, job.storeDomain);
     let sale: Outcome["sale"] = null;
     if (job.type === "order") {
       const orderId = await saveOrder(tx, shop, job.order);
@@ -39,6 +29,59 @@ export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Pro
     await countDay(tx, shop, job.type === "order" ? job.order.createdAt : job.refund.createdAt, countTestOrders);
     return { result: "saved", accountId, sale };
   });
+}
+
+export type OldSales = { order: IncomingOrder; refunds: IncomingRefund[] };
+
+/**
+ * Saves many old sales at once, then counts each of their days one time. A sale that
+ * cannot be saved does not stop the others: "problems" says why.
+ */
+export function saveOldSales(
+  db: Db,
+  storeDomain: string,
+  sales: OldSales[],
+  countTestOrders: boolean,
+): Promise<{ accountId: string; saved: string[]; problems: string[] }> {
+  return db.$transaction(
+    async (tx) => {
+      const { accountId, shop } = await lockStore(tx, storeDomain);
+      const saved: string[] = [];
+      const problems: string[] = [];
+      const days = new Map<string, string>(); // One moment for each day.
+      const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone: shop.timeZone });
+      const done = ({ externalId, createdAt }: { externalId: string; createdAt: string }) => {
+        saved.push(externalId);
+        days.set(dayOf.format(new Date(createdAt)), createdAt);
+      };
+      for (const { order, refunds } of sales) {
+        if (await saveOrder(tx, shop, order)) done(order);
+        for (const refund of refunds) {
+          try {
+            if (await saveRefund(tx, shop, refund)) done(refund);
+          } catch (error) {
+            problems.push(`${refund.externalId}: ${(error as Error).message}`);
+          }
+        }
+      }
+      for (const moment of days.values()) await countDay(tx, shop, moment, countTestOrders);
+      return { accountId, saved, problems };
+    },
+    { maxWait: 10_000, timeout: 60_000 },
+  );
+}
+
+/** Locks the store until the end: two sales at the same moment are counted one after the other. */
+async function lockStore(tx: Transaction, domain: string): Promise<{ accountId: string; shop: Shop }> {
+  const [store] = await tx.$queryRaw<{ id: string; accountId: string }[]>`
+    SELECT "id", "accountId" FROM "store"
+    WHERE "platform" = 'SHOPIFY' AND "domain" = ${domain}
+    FOR UPDATE`;
+  if (!store) throw new Error(`Unknown store: ${domain}`);
+  const { id, accountId } = store;
+  // Read after the lock: the time zone may have changed while we waited.
+  const { timeZone, currency } = await tx.account.findUniqueOrThrow({ where: { id: accountId } });
+  return { accountId, shop: { id, timeZone, currency } };
 }
 
 /** The amount in the account currency, or nothing when we have no exchange rate. */

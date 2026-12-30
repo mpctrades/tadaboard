@@ -147,6 +147,14 @@
 - The check does not see cancelled orders yet (A2-4).
 - The worker now needs the Shopify settings, `TOKEN_KEY` and `PUBLIC_URL`. Without them it still handles the sales, and says that the check is off.
 
+## Made during A2-2 (to confirm in review)
+
+- The import is the first safety check of a store: it reads 60 days instead of some minutes. It starts when the merchant connects the store, or at the next check if that fails.
+- If the import stops in the middle, the next check starts it again. The orders already saved do not count twice.
+- An imported order never rings.
+- When Shopify says "too many requests", we wait 2 seconds and try again, 10 times at most.
+- The day totals of yesterday are ready, but no message carries them to the TV yet: a change of page 5 needs the agreement of A, B and C. Proposal: compare with yesterday at the same hour, because a full day would make each morning look bad.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

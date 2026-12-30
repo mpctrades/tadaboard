@@ -52,14 +52,14 @@ function readRefunds({ id: orderExternalId, refunds }: Node): IncomingRefund[] {
   });
 }
 
-/** The orders created or changed since this moment, page by page, with their refunds. */
-export async function* readRecentSales(shop: string, accessToken: string, since: Date): AsyncGenerator<RecentSales> {
+/** The orders created or changed since this moment, with their refunds, one page at a time. */
+export async function* readRecentSales(shop: string, accessToken: string, since: Date): AsyncGenerator<RecentSales[]> {
   let after: string | null = null;
   do {
     const { orders }: Page = await ask<Page>(shop, accessToken, QUERY, { search: `updated_at:>='${since.toISOString()}'`, after });
-    for (const node of orders.nodes) {
+    yield orders.nodes.map((node) => {
       const { shopMoney, presentmentMoney } = node.originalTotalPriceSet;
-      yield {
+      return {
         order: {
           externalId: node.id,
           // As in the message at the moment of the sale. The refunds come separately.
@@ -73,7 +73,7 @@ export async function* readRecentSales(shop: string, accessToken: string, since:
         },
         refunds: readRefunds(node),
       };
-    }
+    });
     after = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null;
   } while (after);
 }

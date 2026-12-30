@@ -1,4 +1,4 @@
-import { SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
+import { CHECKS_QUEUE, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
 import { Queue, type JobsOptions } from "bullmq";
 
 const DAY = 24 * 60 * 60; // seconds
@@ -18,26 +18,36 @@ export function jobOptions(job: SalesJob): JobsOptions {
   };
 }
 
-let queue: Queue<SalesJob> | undefined;
+const queues = new Map<string, Queue>();
 
-function salesQueue(): Queue<SalesJob> {
-  if (queue) return queue;
+function openQueue(name: string): Queue {
+  const known = queues.get(name);
+  if (known) return known;
   const url = process.env.REDIS_URL;
   if (!url) throw new Error("Missing setting: REDIS_URL. See .env.example");
-  queue = new Queue<SalesJob>(SALES_QUEUE, { connection: { url, maxRetriesPerRequest: 1 } });
+  const queue = new Queue(name, { connection: { url, maxRetriesPerRequest: 1 } });
   queue.on("error", (error) => console.error("Queue error:", error.message || error.name));
+  queues.set(name, queue);
   return queue;
 }
 
-/** Fails when Redis does not answer in time. If the job still arrives later, its id prevents a double. */
-export async function addSale(job: SalesJob): Promise<void> {
+async function addInTime(name: string, type: string, data: object, options: JobsOptions): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const tooLate = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("Redis does not answer")), MAX_WAIT);
   });
   try {
-    await Promise.race([salesQueue().add(job.type, job, jobOptions(job)), tooLate]);
+    await Promise.race([openQueue(name).add(type, data, options), tooLate]);
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** Fails when Redis does not answer in time. If the job still arrives later, its id prevents a double. */
+export const addSale = (job: SalesJob): Promise<void> => addInTime(SALES_QUEUE, job.type, job, jobOptions(job));
+
+/** Checks the stores now: a new store gets its history. If this fails, the next check does it, in 10 minutes at most. */
+export const checkNow = (): Promise<void> =>
+  addInTime(CHECKS_QUEUE, "now", {}, { removeOnComplete: true, removeOnFail: 100 }).catch((error: Error) =>
+    console.error("The check did not start:", error.message),
+  );

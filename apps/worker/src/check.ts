@@ -1,19 +1,19 @@
 import { AccessEnded, readRecentSales, refreshTokens, setWebhooks, webhookWishes, type ShopifyApp, type ShopifyTokens } from "@tadaboard/connectors";
 import { decrypt, encrypt, lockShop, type Db } from "@tadaboard/db";
-import type { SalesJob } from "@tadaboard/shared";
-import { handleSale, type Outcome } from "./sales.ts";
+import { saveOldSales, type Outcome } from "./sales.ts";
 
 // The safety check: finds the sales whose message never arrived, and the stores
 // whose connection does not work any more.
 
 const MINUTE = 60_000; // ms
 const DAY = 24 * 60 * MINUTE;
+const HISTORY = 60 * DAY; // Shopify gives no older order without a special permission.
 const OVERLAP = 10 * MINUTE; // The list of orders at Shopify can be a little late.
 const LEAVE = 2 * MINUTE; // A newer order arrives by its message, with its products and its sound.
 
 export type CheckSettings = { app: ShopifyApp; publicUrl: string; tokenKey: string; countTestOrders: boolean };
 type Announce = (outcome: Outcome) => Promise<void>;
-type ShopifyStore = { id: string; domain: string; createdAt: Date; checkedAt: Date | null };
+type ShopifyStore = { id: string; domain: string; checkedAt: Date | null };
 
 /** Reads the settings, or says which one is missing. */
 export function readCheckSettings(env: Record<string, string | undefined>, countTestOrders: boolean): CheckSettings | string {
@@ -29,7 +29,7 @@ export function readCheckSettings(env: Record<string, string | undefined>, count
 export async function checkStores(db: Db, settings: CheckSettings, announce: Announce): Promise<void> {
   const stores = await db.store.findMany({
     where: { platform: "SHOPIFY", credential: { isNot: null } },
-    select: { id: true, domain: true, createdAt: true, checkedAt: true },
+    select: { id: true, domain: true, checkedAt: true },
     orderBy: { id: "asc" },
   });
   for (const store of stores) {
@@ -56,26 +56,23 @@ async function checkStore(db: Db, store: ShopifyStore, settings: CheckSettings, 
   // Shopify stops sending to an address that did not answer for some hours.
   await setWebhooks(store.domain, accessToken, webhookWishes(settings.publicUrl));
 
-  const since = new Date((store.checkedAt ?? store.createdAt).getTime() - OVERLAP);
+  // The first check imports the history: the comparisons with yesterday are right at once.
+  const since = new Date(store.checkedAt ? store.checkedAt.getTime() - OVERLAP : start - HISTORY);
   let failed = false;
-  for await (const { order, refunds } of readRecentSales(store.domain, accessToken, since)) {
-    if (Date.parse(order.createdAt) > start - LEAVE) continue;
-    const jobs: SalesJob[] = [
-      { platform: "shopify", storeDomain: store.domain, type: "order", order },
-      ...refunds.map((refund) => ({ platform: "shopify", storeDomain: store.domain, type: "refund", refund }) as const),
-    ];
-    for (const job of jobs) {
-      try {
-        const outcome = await handleSale(db, job, settings.countTestOrders);
-        if (outcome.result === "duplicate") continue;
-        console.log(`Safety check found a missed ${job.type}: ${job.type === "order" ? order.externalId : job.refund.externalId}`);
-        await announce(outcome);
-      } catch (error) {
-        failed = true;
-        console.error(`Safety check: ${job.type} of ${order.externalId} not saved:`, (error as Error).message);
-      }
-    }
+  let found = 0;
+  for await (const page of readRecentSales(store.domain, accessToken, since)) {
+    const old = page.filter(({ order }) => Date.parse(order.createdAt) <= start - LEAVE);
+    if (old.length === 0) continue;
+    const { accountId, saved, problems } = await saveOldSales(db, store.domain, old, settings.countTestOrders);
+    for (const problem of problems) console.error(`Safety check: not saved: ${problem}`);
+    if (problems.length > 0) failed = true;
+    if (saved.length === 0) continue;
+    found += saved.length;
+    if (store.checkedAt) console.log(`Safety check found missed sales: ${saved.join(", ")}`);
+    await announce({ result: "saved", accountId, sale: null });
   }
+  if (!store.checkedAt) console.log(`History imported: ${store.domain}, ${found} orders and refunds`);
+
   // After a failure, the next checks read the same time again, for one day at most:
   // one order that can never be saved must not make the list longer for ever.
   const checkedAt = failed ? new Date(Math.max(store.checkedAt?.getTime() ?? 0, start - DAY)) : new Date(start);

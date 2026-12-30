@@ -92,7 +92,17 @@ async function readTokens(response: Response): Promise<ShopifyTokens> {
   };
 }
 
+/** Asks the API. When Shopify says that we ask too much, waits and tries again, for about 20 seconds at most. */
 export async function ask<T>(shop: string, accessToken: string, query: string, variables: object = {}): Promise<T> {
+  for (let tries = 1; ; tries++) {
+    const answer = await askOnce<T>(shop, accessToken, query, variables);
+    if (answer !== "too much") return answer;
+    if (tries === 10) throw new Error("Shopify API: too many requests");
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+  }
+}
+
+async function askOnce<T>(shop: string, accessToken: string, query: string, variables: object): Promise<T | "too much"> {
   const response = await fetch(`https://${shop}/admin/api/${API_VERSION}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": accessToken },
@@ -100,8 +110,10 @@ export async function ask<T>(shop: string, accessToken: string, query: string, v
     signal: AbortSignal.timeout(10_000),
   });
   if (response.status === 401) throw new AccessEnded("Shopify refused the access token");
+  if (response.status === 429) return "too much";
   if (!response.ok) throw new Error(`Shopify API answered ${response.status}`);
-  const { data, errors } = (await response.json()) as { data?: T; errors?: { message: string }[] };
+  const { data, errors } = (await response.json()) as { data?: T; errors?: { message: string; extensions?: { code?: string } }[] };
+  if (errors?.some(({ extensions }) => extensions?.code === "THROTTLED")) return "too much";
   if (errors || !data) throw new Error(`Shopify API error: ${errors?.map(({ message }) => message).join(", ")}`);
   return data;
 }
