@@ -13,6 +13,9 @@ export type WebhookWish = { topic: string; uri: string; includeFields: string[] 
 /** Shopify refused the ID token. A new one repairs it: they live one minute. */
 export class StaleIdToken extends Error {}
 
+/** Shopify ended our access: the merchant must open the app again. Trying again does not help. */
+export class AccessEnded extends Error {}
+
 export const isShopDomain = (domain: unknown): domain is string => typeof domain === "string" && SHOP.test(domain);
 
 /** Checks the ID token of the page inside Shopify. Returns the shop, or null when it is not valid. */
@@ -44,22 +47,37 @@ export function readIdToken(token: string, app: ShopifyApp, now = Date.now()): s
 
 /** Exchanges the ID token for tokens that work without the merchant. The first lasts 1 hour, the second 90 days. */
 export async function exchangeIdToken(shop: string, idToken: string, app: ShopifyApp): Promise<ShopifyTokens> {
-  const response = await fetch(`https://${shop}/admin/oauth/access_token`, {
-    method: "POST",
-    headers: { Accept: "application/json" },
-    body: new URLSearchParams({
-      client_id: app.clientId,
-      client_secret: app.clientSecret,
-      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
-      subject_token: idToken,
-      subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
-      requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
-      expiring: "1",
-    }),
-    signal: AbortSignal.timeout(10_000),
+  const response = await askToken(shop, app, {
+    grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+    subject_token: idToken,
+    subject_token_type: "urn:ietf:params:oauth:token-type:id_token",
+    requested_token_type: "urn:shopify:params:oauth:token-type:offline-access-token",
+    expiring: "1",
   });
   if (response.status === 400) throw new StaleIdToken("Shopify refused the ID token");
-  if (!response.ok) throw new Error(`Shopify refused the token exchange: ${response.status}`);
+  return readTokens(response);
+}
+
+/**
+ * Gets new tokens before the first one expires. One at a time for each shop. After a
+ * network problem, the same refresh token still works.
+ */
+export async function refreshTokens(shop: string, refreshToken: string, app: ShopifyApp): Promise<ShopifyTokens> {
+  const response = await askToken(shop, app, { grant_type: "refresh_token", refresh_token: refreshToken });
+  if (response.status === 401) throw new AccessEnded("Shopify refused the refresh token");
+  return readTokens(response);
+}
+
+const askToken = (shop: string, app: ShopifyApp, grant: Record<string, string>) =>
+  fetch(`https://${shop}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body: new URLSearchParams({ client_id: app.clientId, client_secret: app.clientSecret, ...grant }),
+    signal: AbortSignal.timeout(10_000),
+  });
+
+async function readTokens(response: Response): Promise<ShopifyTokens> {
+  if (!response.ok) throw new Error(`Shopify gave no token: ${response.status}`);
   const body = (await response.json()) as Record<string, unknown>;
   const { access_token, refresh_token, expires_in, refresh_token_expires_in } = body;
   if (typeof access_token !== "string" || typeof refresh_token !== "string" || !expires_in || !refresh_token_expires_in) {
@@ -74,13 +92,14 @@ export async function exchangeIdToken(shop: string, idToken: string, app: Shopif
   };
 }
 
-async function ask<T>(shop: string, accessToken: string, query: string, variables: object = {}): Promise<T> {
+export async function ask<T>(shop: string, accessToken: string, query: string, variables: object = {}): Promise<T> {
   const response = await fetch(`https://${shop}/admin/api/${API_VERSION}/graphql.json`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Shopify-Access-Token": accessToken },
     body: JSON.stringify({ query, variables }),
     signal: AbortSignal.timeout(10_000),
   });
+  if (response.status === 401) throw new AccessEnded("Shopify refused the access token");
   if (!response.ok) throw new Error(`Shopify API answered ${response.status}`);
   const { data, errors } = (await response.json()) as { data?: T; errors?: { message: string }[] };
   if (errors || !data) throw new Error(`Shopify API error: ${errors?.map(({ message }) => message).join(", ")}`);

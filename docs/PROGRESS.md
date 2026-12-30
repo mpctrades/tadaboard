@@ -28,3 +28,9 @@
 | B1-2 | In review | A page shows the stores and their status, and changes their name and colour. An owner adds a second store with a link by e-mail. Left: the real Shopify, review |
 | B1-4 | In review | The page inside Shopify shows the plan, the store and the TVs, and opens the dashboard. Tested in the real Shopify. Left: review |
 | C1-3 | In review | 10 orders in 5 seconds show the first sale, then one big sale, with the right total. Left: a real Google TV, review |
+
+## Sprint 2
+
+| Task | Status | Note |
+|---|---|---|
+| A2-1 | In review | Every 10 minutes, the worker reads the recent orders of each store. A missing order came back from the real Shopify on 30 December. Left: review |

@@ -2,6 +2,23 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A2-1, the safety check (with Claude Code)
+
+### What was done
+
+- `apps/worker`: `check.ts` checks each connected store every 10 minutes.
+- `packages/connectors`: reads the recent orders with their refunds, and refreshes the tokens.
+- `packages/db`: new column `checkedAt` in `store`.
+
+### Checked
+
+- 10 new tests with a real PostgreSQL and a small fake Shopify: several pages, refunds, an old token, a refused token, a store that does not answer.
+- With the real Shopify and our test store: one order removed from a copy of the database came back exactly the same, and the token was refreshed.
+
+### Not checked yet
+
+- A missed refund with the real Shopify.
+
 ## 30 December 2026: C1-3, many sales at once (with Claude Code)
 
 ### What was done

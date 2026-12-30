@@ -4,36 +4,10 @@ import {
   readShop,
   setWebhooks,
   StaleIdToken,
-  type WebhookWish,
+  webhookWishes,
 } from "@tadaboard/connectors";
-import { encrypt, type Db } from "@tadaboard/db";
+import { encrypt, lockShop, type Db } from "@tadaboard/db";
 import { database } from "./database.server.ts";
-
-/** The messages we ask for, with only the fields we read. The full ones hold customer data. */
-export function webhookWishes(publicUrl: string): WebhookWish[] {
-  const to = (path: string) => new URL(`/webhooks/shopify/${path}`, publicUrl).href;
-  return [
-    {
-      topic: "ORDERS_CREATE",
-      uri: to("orders-create"),
-      includeFields: ["admin_graphql_api_id", "created_at", "test", "source_name", "total_price_set", "shipping_address.country_code", "line_items.title", "line_items.quantity"],
-    },
-    {
-      topic: "REFUNDS_CREATE",
-      uri: to("refunds-create"),
-      includeFields: [
-        "admin_graphql_api_id",
-        "order_id",
-        "created_at",
-        "transactions.kind",
-        "transactions.status",
-        "transactions.amount",
-        "transactions.currency",
-      ],
-    },
-    { topic: "APP_UNINSTALLED", uri: to("app-uninstalled"), includeFields: ["myshopify_domain"] },
-  ];
-}
 
 /**
  * Called by our page inside Shopify, each time a merchant opens it. Connects the
@@ -57,7 +31,7 @@ export async function connectShopify(request: Request, db: Db = database()): Pro
       async (tx) => {
         // One at a time for each shop: with two open tabs, Shopify would retire the
         // token of the first one, and we could create two accounts.
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`shopify:${domain}`}, 0))`;
+        await lockShop(tx, domain);
         const tokens = await exchangeIdToken(domain, idToken, app);
         const storeId = await findOrCreateStore(tx, domain, tokens.accessToken);
         const saved = { encryptedToken: encrypt(JSON.stringify(tokens), storeId, TOKEN_KEY), savedAt: new Date() };
