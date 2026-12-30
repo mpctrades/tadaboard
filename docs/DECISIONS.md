@@ -124,6 +124,13 @@
 - Every person of the team can change the name and the colour of a store.
 - To disconnect a store, the merchant removes the app in Shopify.
 
+## Made during B1-4 (to confirm in review)
+
+- The page shows the plan saved in the account, "Solo" for everyone until the payment exists (A3-1).
+- "Open my dashboard" opens our website, which asks for a login. Being in the Shopify admin is not enough: some of its users are not in the team.
+- The form for the login e-mail shows only until the account has an owner.
+- The page shows no e-mail, no name of a person and no sales, because everyone who can open the app in Shopify sees it.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
