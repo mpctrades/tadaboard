@@ -26,4 +26,7 @@
 
 ## Questions for the team (A0-4)
 
-- What exactly do the `snapshot`, `totals` and `settings` messages contain?
+- What exactly do the `snapshot`, `totals` and `settings` messages contain? Proposal in `packages/shared/src/messages.ts`, to check against page 5 of the plan.
+- Is a separate `sale` message right for the sound and the show? The proposal assumes yes.
+- Does an order still count in `orders` after a full refund? The proposal assumes yes.
+- When an order is in another currency, does the screen show that currency or the one of the account?

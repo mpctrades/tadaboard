@@ -2,6 +2,32 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A0-4, messages proposal, and the A0-1 Docker test (with Claude Code)
+
+### What was created
+
+| File | Why |
+|---|---|
+| `packages/shared/src/messages.ts` | Proposed messages from the server to the screen |
+| `packages/shared/src/fake.ts` | A short fake day, so B and C can build without a server |
+| `packages/shared/src/fake.test.ts` | Checks that the fake totals follow the fake sales |
+
+To use them: `import { fakeMessages, type ScreenMessage } from "@tadaboard/shared"`.
+
+### Checked
+
+- `./start.sh` with Docker on an Apple silicon Mac: PostgreSQL 16 and Redis 7 answer, the worker is ready, both pages answer.
+- Type check, tests and build.
+
+### Not checked yet
+
+- The messages against page 5 of the plan: that page is not in the repo.
+
+### Next
+
+1. Compare the proposal with page 5, and answer the A0-4 questions in `DECISIONS.md`.
+2. Add Prisma and the database schema.
+
 ## 30 December 2026: A0-1, first push and CI (with Claude Code)
 
 ### What was done
