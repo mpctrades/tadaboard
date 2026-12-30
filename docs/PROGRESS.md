@@ -10,7 +10,8 @@
 | A0-4 | In review | Messages match page 5, 11 tables match page 4. Left: review, and agreement of A, B and C on the messages |
 | A0-5 | Not started | Needs the server |
 | B0-1 to B0-3 | Not started | |
-| C0-1 to C0-3 | Not started | Need the demo themes file and the Google TV stick |
+| C0-1, C0-2 | Not started | Need the demo themes file and the Google TV stick |
+| C0-3 | In progress | The Google TV app opens the player, and the sound plays with no click, on an Android 16 phone emulator. Left: a real Google TV, review |
 
 ## Sprint 1
 

@@ -43,6 +43,15 @@
 - Refunds arrive at `/webhooks/shopify/refunds-create`. The amount is the sum of the refund transactions, successful or pending. A refund that gives no money back is ignored.
 - Shopify sends the order id of a refund as a number that is too long for JavaScript. We keep it as a text.
 
+## Made during C0-3 (to confirm in review)
+
+- The team is two people. One does Google TV, the engine and the website. The other does Apple TV, which has not started.
+- The Google TV app is in `apps/google-tv`: Kotlin, one screen, no extra library. It opens the player in a WebView.
+- The app id is `com.mpctrades.tadaboard`. It can change until the first upload to Google Play, never after.
+- It runs on Android 8 and newer.
+- The app empties the page when the user leaves it, so no sale rings in the background.
+- The first sale sound is made by the code, so it needs no licence.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
