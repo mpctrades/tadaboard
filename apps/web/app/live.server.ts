@@ -3,8 +3,8 @@ import { Redis } from "ioredis";
 
 // One Redis connection for all the screens of this server.
 
-/** Receives each message, or null when some may be lost: read the numbers again. */
-type Listener = (message: LiveMessage | null) => void;
+/** Receives each message, or null: read everything again. */
+type Listener = (message: Exclude<LiveMessage, { type: "refresh" }> | null) => void;
 export type Listen = (accountId: string, listener: Listener) => Promise<() => void>;
 
 export function openLive(url: string): { listen: Listen; close: () => void } {
@@ -13,7 +13,7 @@ export function openLive(url: string): { listen: Listen; close: () => void } {
   redis.on("error", (error) => console.error("Live messages:", error.message || error.name));
   redis.on("message", (channel: string, text: string) => {
     const message = JSON.parse(text) as LiveMessage;
-    for (const listener of listeners.get(channel) ?? []) listener(message);
+    for (const listener of listeners.get(channel) ?? []) listener(message.type === "refresh" ? null : message);
   });
   // Redis keeps nothing for us while we are disconnected.
   let connectedBefore = false;

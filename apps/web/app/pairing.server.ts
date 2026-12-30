@@ -1,8 +1,8 @@
 import { createHmac, randomBytes, randomInt } from "node:crypto";
-import { readIdToken } from "@tadaboard/connectors";
 import type { Db } from "@tadaboard/db";
 import type { PairResponse, PairStatusResponse } from "@tadaboard/shared";
 import { database } from "./database.server.ts";
+import { readMerchant, readText } from "./merchant.server.ts";
 import { countTry } from "./tries.server.ts";
 import { hashToken } from "./tv-stream.server.ts";
 
@@ -42,13 +42,8 @@ export async function pairingStatus(request: Request, db: Db = database()): Prom
 
 /** The merchant typed the code of a TV in our page inside Shopify. */
 export async function acceptCode(request: Request, db: Db = database()): Promise<Response> {
-  const { SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET } = process.env;
-  if (!SHOPIFY_CLIENT_ID || !SHOPIFY_CLIENT_SECRET) throw new Error("Missing setting for Shopify. See .env.example");
-  const idToken = request.headers.get("Authorization")?.replace(/^Bearer /, "") ?? "";
-  const domain = readIdToken(idToken, { clientId: SHOPIFY_CLIENT_ID, clientSecret: SHOPIFY_CLIENT_SECRET });
-  if (!domain) return new Response(null, { status: 401, headers: { "X-Shopify-Retry-Invalid-Session-Request": "1" } });
-  const store = await db.store.findUnique({ where: { platform_domain: { platform: "SHOPIFY", domain } } });
-  if (!store) return new Response(null, { status: 401 });
+  const store = await readMerchant(request, db);
+  if (store instanceof Response) return store;
 
   const tried = await countTry(`pair:${store.id}`, WRONG_CODES);
   if (!tried) return new Response(null, { status: 429 });
@@ -72,15 +67,4 @@ function addScreen(db: Db, accountId: string, code: string): Promise<boolean> {
     await tx.pairingCode.update({ where: { code }, data: { screenId: screen.id, expiresAt: new Date(Date.now() + VALID) } });
     return true;
   });
-}
-
-/** Reads one text of a small JSON body. */
-async function readText(request: Request, name: string): Promise<string | null> {
-  if (!(Number(request.headers.get("Content-Length") ?? Infinity) <= 1000)) return null;
-  try {
-    const value = (await request.json())?.[name];
-    return typeof value === "string" ? value : null;
-  } catch {
-    return null;
-  }
 }

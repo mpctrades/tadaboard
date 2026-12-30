@@ -94,6 +94,20 @@
 - The player and the website share one address. On a Mac, Vite passes `/api` to the website. The server must do the same (A0-5), and limit the requests for new codes.
 - The fake sales are still there: open the player with `?demo`.
 
+## Made during B0-3 and B1-1 (to confirm in review)
+
+- No passwords. A login link works once, for 15 minutes. An invitation works for 7 days, and a login for 30 days.
+- The link opens a page with a button, because some e-mail programs open every link to check it.
+- The first person who asks for a link in our page inside Shopify becomes the owner of the account. Any person who can open the app in Shopify can be that person.
+- One person has one account. If an address already has another account, only the e-mail says so, never the page.
+- The owner adds and removes people. A member can change the name and the time zone.
+- An account has one owner, who cannot be removed. Passing it to another person is not possible yet.
+- A new time zone counts all the past days again, in the same transaction. A sale at that moment waits, then uses the new time zone.
+- After a change, each TV gets a new snapshot, with no sound. We do not use the `settings` message for this.
+- The currency cannot be changed: the stored amounts use it (A2-3).
+- We have no e-mail service yet. On a Mac the e-mail appears in the terminal. In production, sending fails on purpose, so no link reaches a log.
+- The server must limit the requests for each visitor (A0-5). We already limit the e-mails for each address.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

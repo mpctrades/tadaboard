@@ -1,4 +1,4 @@
-import type { Db } from "@tadaboard/db";
+import { countDay, type Db } from "@tadaboard/db";
 import type { IncomingOrder, IncomingRefund, Money, SaleMessage, SalesJob } from "@tadaboard/shared";
 
 // The sales engine: stores each order and refund once, then counts the day again
@@ -12,20 +12,22 @@ export type Outcome = {
   sale: Omit<SaleMessage, "v" | "type" | "totals"> | null;
 };
 type Transaction = Parameters<Parameters<Db["$transaction"]>[0]>[0];
-type Shop = { id: string; accountId: string; timeZone: string; currency: string };
+type Shop = { id: string; timeZone: string; currency: string };
 
 /** Handles one order or refund from the queue. When it throws, the queue tries again later. */
 export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Promise<Outcome> {
   return db.$transaction(async (tx) => {
     // Locks the store until the end: two sales at the same moment are counted one after the other.
-    const [shop] = await tx.$queryRaw<Shop[]>`
-      SELECT s."id", s."accountId", a."timeZone", a."currency"
-      FROM "store" s JOIN "account" a ON a."id" = s."accountId"
-      WHERE s."platform" = 'SHOPIFY' AND s."domain" = ${job.storeDomain}
-      FOR UPDATE OF s`;
-    if (!shop) throw new Error(`Unknown store: ${job.storeDomain}`);
+    const [store] = await tx.$queryRaw<{ id: string; accountId: string }[]>`
+      SELECT "id", "accountId" FROM "store"
+      WHERE "platform" = 'SHOPIFY' AND "domain" = ${job.storeDomain}
+      FOR UPDATE`;
+    if (!store) throw new Error(`Unknown store: ${job.storeDomain}`);
+    const { accountId } = store;
+    // Read after the lock: the time zone may have changed while we waited.
+    const { timeZone, currency } = await tx.account.findUniqueOrThrow({ where: { id: accountId } });
+    const shop: Shop = { id: store.id, timeZone, currency };
 
-    const { accountId } = shop;
     let sale: Outcome["sale"] = null;
     if (job.type === "order") {
       const orderId = await saveOrder(tx, shop, job.order);
@@ -112,34 +114,4 @@ async function saveRefund(tx: Transaction, shop: Shop, refund: IncomingRefund): 
     },
   });
   return true;
-}
-
-/** Counts the sales and refunds of one day, in the time zone of the account. */
-async function countDay(tx: Transaction, shop: Shop, moment: string, countTestOrders: boolean): Promise<void> {
-  await tx.$executeRaw`
-    WITH "day" AS (
-      SELECT (${moment}::timestamptz AT TIME ZONE ${shop.timeZone})::date AS "date"
-    ), "limits" AS (
-      SELECT "date",
-        "date"::timestamp AT TIME ZONE ${shop.timeZone} AS "start",
-        ("date" + 1)::timestamp AT TIME ZONE ${shop.timeZone} AS "end"
-      FROM "day"
-    ), "counted" AS (
-      SELECT * FROM "order"
-      WHERE "storeId" = ${shop.id}::uuid AND "amount" > 0 AND "cancelledAt" IS NULL
-        AND "displayAmount" IS NOT NULL AND "displayCurrency" = ${shop.currency}
-        AND (NOT "isTest" OR ${countTestOrders}::boolean)
-    ), "sales" AS (
-      SELECT COALESCE(SUM("displayAmount"), 0) AS "amount", COUNT(*) AS "orders"
-      FROM "counted", "limits" WHERE "createdAt" >= "start" AND "createdAt" < "end"
-    ), "refunds" AS (
-      SELECT COALESCE(SUM(r."displayAmount"), 0) AS "amount"
-      FROM "refund" r JOIN "counted" o ON o."id" = r."orderId", "limits"
-      WHERE r."createdAt" >= "start" AND r."createdAt" < "end"
-    )
-    INSERT INTO "daily_total" ("storeId", "day", "amount", "currency", "orders")
-    SELECT ${shop.id}::uuid, "limits"."date", "sales"."amount" - "refunds"."amount", ${shop.currency}, "sales"."orders"
-    FROM "limits", "sales", "refunds"
-    ON CONFLICT ("storeId", "day") DO UPDATE
-    SET "amount" = EXCLUDED."amount", "currency" = EXCLUDED."currency", "orders" = EXCLUDED."orders"`;
 }

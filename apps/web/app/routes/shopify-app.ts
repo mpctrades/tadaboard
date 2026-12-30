@@ -1,8 +1,8 @@
 import { isShopDomain } from "@tadaboard/connectors";
 import type { LoaderFunctionArgs } from "react-router";
 
-// The page that a merchant sees inside Shopify. It connects the store
-// and adds TVs. The plan, the status and the dashboard button arrive with B1-4.
+// The page that a merchant sees inside Shopify. It connects the store,
+// adds TVs, and gives a login to the website. The plan, the status and the dashboard button arrive with B1-4.
 
 const texts = {
   en: {
@@ -16,6 +16,14 @@ const texts = {
     wrong: "This code is wrong or too old. Check the code on the TV.",
     blocked: "Too many wrong codes. Wait 10 minutes, then try again.",
     retry: "It did not work. Please try again.",
+    site: "Open the website",
+    siteHelp: "Change your account name, time zone and team.",
+    email: "Your e-mail",
+    send: "Send me a login link",
+    sent: "Look at your e-mails: the link works for 15 minutes.",
+    askOwner: "This account already has an owner. Ask them to add you to the team.",
+    notEmail: "This is not an e-mail address.",
+    tooMany: "Too many e-mails. Wait 10 minutes, then try again.",
   },
   fr: {
     wait: "Connexion de votre boutique…",
@@ -28,6 +36,14 @@ const texts = {
     wrong: "Ce code est faux ou trop ancien. Vérifiez le code sur la TV.",
     blocked: "Trop de codes faux. Attendez 10 minutes, puis réessayez.",
     retry: "Cela n’a pas fonctionné. Réessayez.",
+    site: "Ouvrir le site",
+    siteHelp: "Changez le nom du compte, le fuseau horaire et l’équipe.",
+    email: "Votre e-mail",
+    send: "M’envoyer un lien de connexion",
+    sent: "Regardez vos e-mails : le lien fonctionne pendant 15 minutes.",
+    askOwner: "Ce compte a déjà un propriétaire. Demandez-lui de vous ajouter à l’équipe.",
+    notEmail: "Ce n’est pas une adresse e-mail.",
+    tooMany: "Trop d’e-mails. Attendez 10 minutes, puis réessayez.",
   },
 };
 
@@ -51,7 +67,7 @@ export function loader({ request }: Pick<LoaderFunctionArgs, "request">) {
     <meta name="shopify-api-key" content="${clientId}" />
     <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
     <title>Tadaboard</title>
-    <style>body { font: 16px system-ui, sans-serif; padding: 2rem; } input, button { font: inherit; padding: 0.5rem 0.75rem; } input { width: 8ch; text-transform: uppercase; }</style>
+    <style>body { font: 16px system-ui, sans-serif; padding: 2rem; } input, button { font: inherit; padding: 0.5rem 0.75rem; } #code { width: 8ch; text-transform: uppercase; }</style>
   </head>
   <body>
     <h1>Tadaboard</h1>
@@ -59,33 +75,44 @@ export function loader({ request }: Pick<LoaderFunctionArgs, "request">) {
     <form id="add" hidden>
       <h2>${text.add}</h2>
       <label>${text.code} <input id="code" required maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
-      <button id="button">${text.button}</button>
-      <p id="result" role="status"></p>
+      <button>${text.button}</button>
+      <p role="status"></p>
+    </form>
+    <form id="login" hidden>
+      <h2>${text.site}</h2>
+      <p>${text.siteHelp}</p>
+      <label>${text.email} <input id="email" type="email" required maxlength="254" autocomplete="email" /></label>
+      <button>${text.send}</button>
+      <p role="status"></p>
     </form>
     <script type="module">
       const text = ${JSON.stringify(text)};
-      const [status, form, code, button, result] = ["status", "add", "code", "button", "result"].map((id) => document.getElementById(id));
+      const [status, add, code, login, email] = ["status", "add", "code", "login", "email"].map((id) => document.getElementById(id));
       const post = async (path, body) => {
         const headers = { Authorization: "Bearer " + (await shopify.idToken()), "Content-Type": "application/json" };
         return fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
       };
-      form.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        button.disabled = true;
-        result.textContent = "";
-        try {
-          const answer = await post("/shopify/pair", { code: code.value });
-          result.textContent = answer.ok ? text.added : ({ 404: text.wrong, 429: text.blocked })[answer.status] ?? text.retry;
-          if (answer.ok) code.value = "";
-        } catch {
-          result.textContent = text.retry;
-        }
-        button.disabled = false;
-      });
+      const onSubmit = (form, path, body, done, problems) =>
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const [button, result] = [form.querySelector("button"), form.querySelector("[role=status]")];
+          button.disabled = true;
+          result.textContent = "";
+          try {
+            const answer = await post(path, body());
+            result.textContent = answer.ok ? done : problems[answer.status] ?? text.retry;
+            if (answer.ok) form.reset();
+          } catch {
+            result.textContent = text.retry;
+          }
+          button.disabled = false;
+        });
+      onSubmit(add, "/shopify/pair", () => ({ code: code.value }), text.added, { 404: text.wrong, 429: text.blocked });
+      onSubmit(login, "/shopify/login", () => ({ email: email.value }), text.sent, { 400: text.notEmail, 403: text.askOwner, 429: text.tooMany });
       try {
         const answer = await post("/shopify/connect", {});
         status.textContent = answer.ok ? text.done : text.failed;
-        form.hidden = !answer.ok;
+        add.hidden = login.hidden = !answer.ok;
       } catch {
         status.textContent = text.failed;
       }

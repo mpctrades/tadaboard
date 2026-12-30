@@ -1,16 +1,6 @@
-import { Redis } from "ioredis";
+import { redis } from "./redis.server.ts";
 
 const WINDOW = 10 * 60; // seconds
-
-let shared: Redis | undefined;
-function redis(): Redis {
-  const url = process.env.REDIS_URL;
-  if (!url) throw new Error("Missing setting: REDIS_URL. See .env.example");
-  if (shared) return shared;
-  shared = new Redis(url, { maxRetriesPerRequest: 1, commandTimeout: 3000 });
-  shared.on("error", (error) => console.error("Redis:", error.message || error.name));
-  return shared;
-}
 
 /**
  * Counts a try before we look at it, so that many at the same moment cannot pass.
