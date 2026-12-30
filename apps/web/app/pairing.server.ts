@@ -11,7 +11,7 @@ import { hashToken } from "./tv-stream.server.ts";
 
 const LETTERS = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // No 0 O 1 I L: they look the same on a TV.
 const VALID = 10 * 60_000;
-const WRONG_CODES = 10; // For each shop, in 10 minutes.
+const WRONG_CODES = 10; // For each account, in 10 minutes.
 
 const json = (body: PairResponse | PairStatusResponse) => Response.json(body, { headers: { "Cache-Control": "no-store" } });
 
@@ -45,12 +45,18 @@ export async function acceptCode(request: Request, db: Db = database()): Promise
   const store = await readMerchant(request, db);
   if (store instanceof Response) return store;
 
-  const tried = await countTry(`pair:${store.id}`, WRONG_CODES);
-  if (!tried) return new Response(null, { status: 429 });
-  const code = ((await readText(request, "code")) ?? "").toUpperCase().replace(/[\s-]/g, "");
-  if (!(await addScreen(db, store.accountId, code))) return new Response(null, { status: 404 });
+  const result = await addByCode(store.accountId, await readText(request, "code"), db);
+  return new Response(null, { status: { added: 204, wrongCode: 404, tooManyCodes: 429 }[result] });
+}
+
+/** Adds the TV that shows this code to the account. */
+export async function addByCode(accountId: string, typed: unknown, db: Db = database()): Promise<"added" | "wrongCode" | "tooManyCodes"> {
+  const tried = await countTry(`pair:${accountId}`, WRONG_CODES);
+  if (!tried) return "tooManyCodes";
+  const code = typeof typed === "string" ? typed.toUpperCase().replace(/[\s-]/g, "") : "";
+  if (!(await addScreen(db, accountId, code))) return "wrongCode";
   await tried.forgive();
-  return new Response(null, { status: 204 });
+  return "added";
 }
 
 /** Returns false when the code is wrong, over, or used by another account. */

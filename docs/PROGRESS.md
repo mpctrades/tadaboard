@@ -24,3 +24,4 @@
 | A1-4 | In review | A sale goes from a signed order to the live stream, and the totals are right after a restart or a lost connection. Left: review |
 | C1-1 | In review | The demo of 29 January works on an emulator: a real order of the test store rings on the Google TV app, and after a cut the total is right with no old sound. Left: a real Google TV, review |
 | B1-1 | In review | The name, the time zone and the team can be changed, on a test database. Left: the form in the real Shopify, review |
+| B1-3 | In review | A page shows the TVs and their status, adds one with its code, renames and removes it. A removed TV stops at once. Left: a real TV, review |

@@ -88,7 +88,19 @@ li {
   border-bottom: 1px solid #d9d6c8;
   overflow-wrap: anywhere;
 }
+details[open] {
+  flex-basis: 100%;
+}
+summary {
+  cursor: pointer;
+}
+.screens li {
+  flex-wrap: wrap;
+}
 .quiet {
   color: #55625c;
   font-size: 0.9rem;
+}
+.online {
+  color: #1c6b3f;
 }
