@@ -4,9 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Tadaboard screen</title>
+    <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <main id="screen"></main>
+    <header>
+      <span id="store"></span>
+      <span>Demo: fake sales</span>
+    </header>
+    <main>
+      <p>Sales today</p>
+      <p id="total"></p>
+      <p id="orders"></p>
+    </main>
+    <section id="sale" aria-live="polite">
+      <p id="sale-total"></p>
+      <p id="sale-products"></p>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

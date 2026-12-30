@@ -1,0 +1,55 @@
+/* Sizes follow the screen, so the page reads the same on every TV. */
+body {
+  margin: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  padding: 5vh 5vw;
+  display: grid;
+  grid-template-rows: auto 1fr 24vh;
+  overflow: hidden;
+  background: #10231c;
+  color: #f4f1e6;
+  font-family: system-ui, sans-serif;
+  font-size: 3.2vh;
+}
+p {
+  margin: 0;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+}
+main {
+  align-self: center;
+}
+#total {
+  font-size: min(24vh, 13vw);
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+#sale {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 4vw;
+  border-radius: 2vh;
+  background: #ffc83d;
+  color: #10231c;
+  opacity: 0;
+  transform: translateY(40vh);
+  transition: transform 0.5s ease-out, opacity 0.3s;
+}
+#sale.show {
+  opacity: 1;
+  transform: none;
+}
+#sale-total {
+  font-size: 8vh;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sale {
+    transition: none;
+  }
+}

@@ -2,6 +2,23 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: TV screen plays the fake sales (with Claude Code)
+
+### What was done
+
+- `apps/player` plays `fakeMessages` in a loop: store name, day total, number of orders, and a card for each sale.
+- `money.ts` shows money with cents only for currencies that have them.
+- It is a simple demo. The themes (C) will replace the look.
+
+### Checked
+
+- In Chrome at 1920x1080 and 1280x720. Type check, tests and build.
+
+### Not checked yet
+
+- A real TV or the Google TV stick.
+- Sound: not built yet. Browsers block sound until someone clicks the page.
+
 ## 30 December 2026: A0-4, messages proposal, and the A0-1 Docker test (with Claude Code)
 
 ### What was created

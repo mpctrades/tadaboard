@@ -7,5 +7,6 @@
     "dev": "vite --port 5174 --strictPort",
     "build": "vite build",
     "typecheck": "tsc -p ."
-  }
+  },
+  "dependencies": { "@tadaboard/shared": "*" }
 }
