@@ -15,6 +15,29 @@ body {
 p {
   margin: 0;
 }
+h1 {
+  margin: 0;
+  font-size: 6vh;
+}
+/* One view at a time: the code of a new TV, or the sales. */
+body:not(.pairing) #pairing,
+body.pairing > :not(#pairing),
+body.starting > :not(header) {
+  display: none;
+}
+#pairing {
+  grid-row: 1 / -1;
+  align-self: center;
+  text-align: center;
+}
+#code {
+  margin-top: 4vh;
+  font-size: min(26vh, 15vw);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+}
 header {
   display: flex;
   justify-content: space-between;

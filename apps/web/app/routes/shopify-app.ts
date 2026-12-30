@@ -1,12 +1,34 @@
 import { isShopDomain } from "@tadaboard/connectors";
 import type { LoaderFunctionArgs } from "react-router";
 
-// The page that a merchant sees inside Shopify. It only connects the store:
-// the plan, the status and the dashboard button arrive with B1-4.
+// The page that a merchant sees inside Shopify. It connects the store
+// and adds TVs. The plan, the status and the dashboard button arrive with B1-4.
 
 const texts = {
-  en: { wait: "Connecting your store…", done: "Your store is connected.", failed: "The connection did not work. Please reload the page." },
-  fr: { wait: "Connexion de votre boutique…", done: "Votre boutique est connectée.", failed: "La connexion a échoué. Rechargez la page." },
+  en: {
+    wait: "Connecting your store…",
+    done: "Your store is connected.",
+    failed: "The connection did not work. Please reload the page.",
+    add: "Add a TV",
+    code: "Code on the TV",
+    button: "Add",
+    added: "Done! Your TV starts in a few seconds.",
+    wrong: "This code is wrong or too old. Check the code on the TV.",
+    blocked: "Too many wrong codes. Wait 10 minutes, then try again.",
+    retry: "It did not work. Please try again.",
+  },
+  fr: {
+    wait: "Connexion de votre boutique…",
+    done: "Votre boutique est connectée.",
+    failed: "La connexion a échoué. Rechargez la page.",
+    add: "Ajouter une TV",
+    code: "Code affiché sur la TV",
+    button: "Ajouter",
+    added: "C’est fait ! Votre TV démarre dans quelques secondes.",
+    wrong: "Ce code est faux ou trop ancien. Vérifiez le code sur la TV.",
+    blocked: "Trop de codes faux. Attendez 10 minutes, puis réessayez.",
+    retry: "Cela n’a pas fonctionné. Réessayez.",
+  },
 };
 
 export function loader({ request }: Pick<LoaderFunctionArgs, "request">) {
@@ -29,19 +51,43 @@ export function loader({ request }: Pick<LoaderFunctionArgs, "request">) {
     <meta name="shopify-api-key" content="${clientId}" />
     <script src="https://cdn.shopify.com/shopifycloud/app-bridge.js"></script>
     <title>Tadaboard</title>
-    <style>body { font: 16px system-ui, sans-serif; padding: 2rem; }</style>
+    <style>body { font: 16px system-ui, sans-serif; padding: 2rem; } input, button { font: inherit; padding: 0.5rem 0.75rem; } input { width: 8ch; text-transform: uppercase; }</style>
   </head>
   <body>
     <h1>Tadaboard</h1>
     <p id="status" role="status">${text.wait}</p>
+    <form id="add" hidden>
+      <h2>${text.add}</h2>
+      <label>${text.code} <input id="code" required maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" /></label>
+      <button id="button">${text.button}</button>
+      <p id="result" role="status"></p>
+    </form>
     <script type="module">
-      const status = document.getElementById("status");
+      const text = ${JSON.stringify(text)};
+      const [status, form, code, button, result] = ["status", "add", "code", "button", "result"].map((id) => document.getElementById(id));
+      const post = async (path, body) => {
+        const headers = { Authorization: "Bearer " + (await shopify.idToken()), "Content-Type": "application/json" };
+        return fetch(path, { method: "POST", headers, body: JSON.stringify(body) });
+      };
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        button.disabled = true;
+        result.textContent = "";
+        try {
+          const answer = await post("/shopify/pair", { code: code.value });
+          result.textContent = answer.ok ? text.added : ({ 404: text.wrong, 429: text.blocked })[answer.status] ?? text.retry;
+          if (answer.ok) code.value = "";
+        } catch {
+          result.textContent = text.retry;
+        }
+        button.disabled = false;
+      });
       try {
-        const idToken = await shopify.idToken();
-        const answer = await fetch("/shopify/connect", { method: "POST", headers: { Authorization: "Bearer " + idToken } });
-        status.textContent = answer.ok ? ${JSON.stringify(text.done)} : ${JSON.stringify(text.failed)};
+        const answer = await post("/shopify/connect", {});
+        status.textContent = answer.ok ? text.done : text.failed;
+        form.hidden = !answer.ok;
       } catch {
-        status.textContent = ${JSON.stringify(text.failed)};
+        status.textContent = text.failed;
       }
     </script>
   </body>

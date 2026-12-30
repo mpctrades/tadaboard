@@ -83,6 +83,17 @@
 - `soundOn` is always true and `goalPct` is always null until B2-1 and B2-3.
 - The tests also need Redis, also in CI.
 
+## Made during C1-1 (to confirm in review)
+
+- For now the merchant types the code of a TV in our page inside Shopify. Shopify already checks who they are, so this needs no login. The screens page (B1-3) comes later, and removes a screen.
+- A code has 6 characters, without 0, O, 1, I and L. It works once and for 10 minutes.
+- After 10 wrong codes in 10 minutes, a shop is blocked until the 10 minutes are over.
+- The TV makes no choice: it keeps its token, and connects again by itself. After a cut it waits 1 second, then up to 10.
+- The token is made from the secret of the TV. If the answer is lost, the TV asks again and gets the same one.
+- The age of a sale uses the clock of the server, because the clock of a TV can be wrong.
+- The player and the website share one address. On a Mac, Vite passes `/api` to the website. The server must do the same (A0-5), and limit the requests for new codes.
+- The fake sales are still there: open the player with `?demo`.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

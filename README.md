@@ -11,7 +11,7 @@ You need Node 22 and Docker Desktop (open and running). Then:
 | What | Address |
 |---|---|
 | Website | http://localhost:5173 |
-| Screen (player) | http://localhost:5174 |
+| Screen (player) | http://localhost:5174 (fake sales: http://localhost:5174/?demo) |
 | PostgreSQL | 127.0.0.1:5433 |
 | Redis | 127.0.0.1:6380 |
 
