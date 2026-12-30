@@ -4,9 +4,9 @@ import { Queue, type JobsOptions } from "bullmq";
 const DAY = 24 * 60 * 60; // seconds
 const MAX_WAIT = 3000; // ms. Shopify waits 5 seconds at most.
 
-/** The same order or refund always gets the same job id, so the queue takes it once. */
+/** The same order, refund or cancellation always gets the same job id, so the queue takes it once. */
 export function jobOptions(job: SalesJob): JobsOptions {
-  const { externalId } = job.type === "order" ? job.order : job.refund;
+  const { externalId } = job.type === "order" ? job.order : job.type === "refund" ? job.refund : job.cancel;
   return {
     // Only the number at the end: a job id must not contain ":".
     jobId: `${job.platform}-${job.type}-${externalId.split("/").pop()}`,

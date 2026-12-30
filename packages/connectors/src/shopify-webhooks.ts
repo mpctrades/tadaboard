@@ -9,6 +9,7 @@ export function webhookWishes(publicUrl: string): WebhookWish[] {
       uri: to("orders-create"),
       includeFields: ["admin_graphql_api_id", "created_at", "test", "source_name", "total_price_set", "shipping_address.country_code", "line_items.title", "line_items.quantity"],
     },
+    { topic: "ORDERS_CANCELLED", uri: to("orders-cancelled"), includeFields: ["admin_graphql_api_id", "cancelled_at"] },
     {
       topic: "REFUNDS_CREATE",
       uri: to("refunds-create"),

@@ -61,11 +61,29 @@ test("the staging switch counts test orders", async () => {
   expect(await totals()).toEqual(["2027-01-20 10000 KRW, 1"]);
 });
 
-test("a cancelled order leaves the total", async () => {
+const cancel = (orderId: number) =>
+  handleSale(db, { platform: "shopify", storeDomain: SEOUL, type: "cancel", cancel: { externalId: `gid://shopify/Order/${orderId}`, cancelledAt: noon } }, false);
+
+test("a cancelled order leaves the total, once, with no sound", async () => {
   await order(1);
-  await db.order.updateMany({ data: { cancelledAt: new Date(noon) } });
   await order(2);
+  expect(await cancel(1)).toMatchObject({ result: "saved", sale: null });
+  expect((await cancel(1)).result).toBe("duplicate");
   expect(await totals()).toEqual(["2027-01-20 10000 KRW, 1"]);
+});
+
+test("a cancelled order leaves its day, and its refund leaves another day", async () => {
+  await order(1);
+  await refund(1, 1, { createdAt: "2027-01-22T03:00:00.000Z" });
+  expect(await totals()).toEqual(["2027-01-20 10000 KRW, 1", "2027-01-22 -4000 KRW, 0"]);
+  await cancel(1);
+  expect(await totals()).toEqual(["2027-01-20 0 KRW, 0", "2027-01-22 0 KRW, 0"]);
+  await refund(2, 1); // Shopify can send the refund after the cancellation.
+  expect(await totals()).toEqual(["2027-01-20 0 KRW, 0", "2027-01-22 0 KRW, 0"]);
+});
+
+test("a cancellation that arrives before its order is tried again", async () => {
+  await expect(cancel(1)).rejects.toThrow("not here yet");
 });
 
 test("23:59 and 00:01 in the time zone of the account are two days", async () => {

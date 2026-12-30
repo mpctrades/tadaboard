@@ -95,3 +95,13 @@ test("stops when the secret is missing", async () => {
   expect((await send(order, "order")).status).toBe(500);
   expect(queued).toEqual([]);
 });
+
+test("queues a cancelled order, with its own job id", async () => {
+  const cancelled = JSON.stringify({ ...JSON.parse(order), cancelled_at: "2027-01-05T09:30:00Z" });
+  expect((await send(cancelled, "cancel")).status).toBe(200);
+  expect((await send(order, "cancel")).status).toBe(422); // Not cancelled.
+  expect(queued).toEqual([
+    { platform: "shopify", storeDomain: "demo.myshopify.com", type: "cancel", cancel: { externalId: "gid://shopify/Order/820982911946154508", cancelledAt: "2027-01-05T09:30:00.000Z" } },
+  ]);
+  expect(jobOptions(queued[0]!).jobId).toBe("shopify-cancel-820982911946154508");
+});

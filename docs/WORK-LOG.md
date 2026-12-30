@@ -2,6 +2,23 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A2-4, cancelled orders (with Claude Code)
+
+### What was done
+
+- A new message from Shopify, `orders/cancelled`, goes through the queue like a sale. The refunds already worked (A1-3).
+- The safety check reads the date of the cancellation too.
+
+### Checked
+
+- 5 new tests: the day of the order, the days of its refunds, the same message twice, a cancellation before its order, and a missed one.
+- With signed messages, from the website to a TV connection: the total went down with no sound, 12 ms after the message.
+- In the real test store: order #1006 cancelled without a refund. The total went from 250,000 to 205,000 won.
+
+### Not checked yet
+
+- A real cancellation with a refund at the same time.
+
 ## 30 December 2026: A2-2, the last 60 days (with Claude Code)
 
 ### What was done

@@ -113,6 +113,7 @@ test("install: creates the account and the store, encrypts the tokens, turns the
   expect(tokens).toMatchObject({ accessToken: "shpat_access1", refreshToken: "shprt_refresh1" });
   expect(webhooks.map(({ topic, uri }) => `${topic} ${uri}`)).toEqual([
     "ORDERS_CREATE https://tadaboard.example.com/webhooks/shopify/orders-create",
+    "ORDERS_CANCELLED https://tadaboard.example.com/webhooks/shopify/orders-cancelled",
     "REFUNDS_CREATE https://tadaboard.example.com/webhooks/shopify/refunds-create",
     "APP_UNINSTALLED https://tadaboard.example.com/webhooks/shopify/app-uninstalled",
   ]);
@@ -131,7 +132,7 @@ test("opening the page again renews the token, and keeps what the user changed",
   expect(others).toEqual([]);
   expect(store).toMatchObject({ name: "My name", account: { timeZone: "Europe/Paris" } });
   expect(decrypt(store!.credential!.encryptedToken, store!.id, tokenKey)).toContain("shpat_access2");
-  expect(webhooks.map(({ topic }) => topic).sort()).toEqual(["APP_UNINSTALLED", "ORDERS_CREATE", "REFUNDS_CREATE"]);
+  expect(webhooks.map(({ topic }) => topic).sort()).toEqual(["APP_UNINSTALLED", "ORDERS_CANCELLED", "ORDERS_CREATE", "REFUNDS_CREATE"]);
   expect(JSON.stringify(webhooks)).not.toContain("old.example.com");
 });
 
@@ -140,7 +141,7 @@ test("two tabs at the same moment make one store, one set of messages and the ne
   const [store, ...others] = await stores();
   expect(others).toEqual([]);
   expect(await db.account.count()).toBe(1);
-  expect(webhooks).toHaveLength(3);
+  expect(webhooks).toHaveLength(4);
   expect(decrypt(store!.credential!.encryptedToken, store!.id, tokenKey)).toContain("shpat_access3");
 });
 
@@ -191,7 +192,7 @@ test("uninstall: deletes the token. Reinstall: the same store comes back with it
   expect(await open()).toBe(204);
   expect(await stores()).toMatchObject([{ id: before!.id, status: "CONNECTED" }]);
   expect(await db.dailyTotal.count()).toBe(1);
-  expect(webhooks).toHaveLength(3);
+  expect(webhooks).toHaveLength(4);
 });
 
 test("an old uninstall message does not disconnect a store installed again", async () => {
