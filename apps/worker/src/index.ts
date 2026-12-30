@@ -1,6 +1,6 @@
 import { Socket } from "node:net";
 import { openDb } from "@tadaboard/db";
-import { readConfig, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
+import { CHECKS_QUEUE, readConfig, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
 import { Queue, Worker } from "bullmq";
 import { Redis } from "ioredis";
 import { announce } from "./announce.ts";
@@ -50,7 +50,6 @@ await worker.waitUntilReady();
 console.log("Worker ready");
 
 // The safety check. The queue starts it, so with several workers it still runs once.
-const CHECKS_QUEUE = "checks";
 const EVERY = 10 * 60_000; // ms
 const settings = readCheckSettings(process.env, config.countTestOrders);
 const closing: (() => Promise<void>)[] = [() => worker.close()];

@@ -82,8 +82,21 @@ function idToken(key = secret) {
   return `${text}.${createHmac("sha256", key).update(text).digest("base64url")}`;
 }
 const open = async (token = idToken()) =>
-  (await connectShopify(new Request("https://x/", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), db)).status;
+  (await connectShopify(new Request("https://x/", { method: "POST", headers: { Authorization: `Bearer ${token}` } }), db, async () => void checks++)).status;
+let checks = 0;
 const stores = () => db.store.findMany({ include: { credential: true, account: true } });
+
+test("the history is asked at the first connection, and after a time away, not each time", async () => {
+  checks = 0;
+  await open();
+  expect(checks).toBe(1);
+  await db.store.updateMany({ data: { checkedAt: new Date() } });
+  await open();
+  expect(checks).toBe(1);
+  await db.store.updateMany({ data: { status: "DISCONNECTED" } });
+  await open();
+  expect(checks).toBe(2);
+});
 
 test("install: creates the account and the store, encrypts the tokens, turns the messages on", async () => {
   expect(await open()).toBe(204);

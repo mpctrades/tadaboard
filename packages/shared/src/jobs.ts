@@ -4,6 +4,8 @@ import type { Money } from "./messages.ts";
 // some days, so the rule applies here too: no name, e-mail, phone or street.
 
 export const SALES_QUEUE = "sales";
+/** The safety check of all the stores. Its jobs have no data. */
+export const CHECKS_QUEUE = "checks";
 
 export type OrderItem = { title: string; qty: number };
 

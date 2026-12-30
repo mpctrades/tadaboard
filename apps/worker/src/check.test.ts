@@ -4,7 +4,7 @@ import { decrypt, encrypt, type Db } from "@tadaboard/db";
 import { openTestDb } from "@tadaboard/db/test-db";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { checkStores, readCheckSettings, type CheckSettings } from "./check.ts";
-import type { Outcome } from "./sales.ts";
+import { handleSale, type Outcome } from "./sales.ts";
 
 let db: Db;
 let remove: (() => Promise<void>) | undefined;
@@ -14,6 +14,7 @@ beforeAll(async () => {
 afterAll(() => remove?.());
 
 const MINUTE = 60_000;
+const DAY = 24 * 60 * MINUTE;
 const ago = (minutes: number) => new Date(Date.now() - minutes * MINUTE).toISOString();
 const tokenKey = randomBytes(32).toString("base64");
 const publicUrl = "https://tadaboard.example.com";
@@ -34,6 +35,7 @@ let webhooks: Webhook[];
 let validToken: string;
 let tokenStatus: number;
 let down: string | null; // The domain that does not answer.
+let busy: number; // How many times Shopify says "too many requests".
 let refreshes: string[];
 let searches: string[];
 
@@ -53,6 +55,7 @@ async function fakeShopify(url: string, init: RequestInit): Promise<Response> {
     webhooks.push({ id: `${webhooks.length}`, topic: variables.topic, ...variables.input });
     return Response.json({ data: { result: { userErrors: [] } } });
   }
+  if (busy > 0) return busy-- % 2 ? Response.json({ errors: [{ message: "Throttled", extensions: { code: "THROTTLED" } }] }) : new Response(null, { status: 429 });
   searches.push(variables.search);
   const from = Number(variables.after ?? 0);
   const pageInfo = { hasNextPage: from + 2 < orders.length, endCursor: `${from + 2}` };
@@ -82,6 +85,7 @@ beforeEach(async () => {
   validToken = "access1";
   tokenStatus = 200;
   down = null;
+  busy = 0;
   [refreshes, searches, told, logs] = [[], [], [], ""];
   vi.stubGlobal("fetch", fakeShopify);
   for (const level of ["log", "error"] as const) vi.spyOn(console, level).mockImplementation((...parts) => void (logs += `${parts.join(" ")}\n`));
@@ -96,16 +100,48 @@ test("missed orders are found on all the pages, once, and the screens are told",
   orders = [order(1, 30), order(2, 20), order(3, 10)];
   await check();
   expect(await total()).toBe(30_000);
-  expect(told).toHaveLength(3);
+  expect(told.map(({ sale }) => sale)).toEqual([null, null]); // One quiet message for each page.
   await check();
   expect(await total()).toBe(30_000);
-  expect(told).toHaveLength(3);
-  // The first check starts at the connection, the second one at the first check. Both 10 minutes earlier.
+  expect(told).toHaveLength(2);
+  // The first check reads 60 days, the second one starts 10 minutes before the first check.
   const [first, , second] = searches.map((search) => Date.parse(/'(.*)'/.exec(search)![1]!));
-  expect(first).toBe(connectedAt.getTime() - 10 * MINUTE);
+  expect(Math.abs(first! - (Date.now() - 60 * DAY))).toBeLessThan(MINUTE);
   expect(Math.abs(second! - (Date.now() - 10 * MINUTE))).toBeLessThan(MINUTE);
   expect((await find(id)).checkedAt).not.toBeNull();
 });
+
+test("the history of a new store is in the right days, in its time zone", async () => {
+  const id = await addStore("seoul");
+  await db.account.updateMany({ data: { timeZone: "Asia/Seoul" } });
+  // 23:59 and 00:01 in Seoul, 10 and 9 days ago.
+  const midnight = new Date(Math.floor(Date.now() / DAY) * DAY - 10 * DAY - 9 * 60 * MINUTE).getTime();
+  const at = (minutes: number) => (midnight + minutes * MINUTE - Date.now()) / -MINUTE;
+  const returned = { ...refund(1, 4_000), createdAt: new Date(midnight + 5 * MINUTE).toISOString() };
+  orders = [order(1, at(-1), 10_000, [returned]), order(2, at(1), 20_000), order(3, at(2), 5_000), { ...order(4, at(3), 7_000), test: true }];
+  await check();
+  const days = await db.dailyTotal.findMany({ where: { storeId: id }, orderBy: { day: "asc" } });
+  expect(days.map(({ amount, orders }) => [Number(amount), orders])).toEqual([[10_000, 1], [21_000, 2]]);
+  expect(days[1]!.day.getTime()).toBe(Math.floor(Date.now() / DAY) * DAY - 10 * DAY);
+  expect(logs).toContain("History imported: seoul.myshopify.com, 5 orders and refunds");
+});
+
+test("the import and a new sale at the same moment are both counted", async () => {
+  await addStore("seoul");
+  orders = Array.from({ length: 20 }, (_, i) => order(i + 1, 30));
+  const incoming = (id: number) =>
+    handleSale(db, { platform: "shopify", storeDomain: "seoul.myshopify.com", type: "order", order: { externalId: `gid://shopify/Order/${id}`, amount: { minor: 1, currency: "KRW" }, shopAmount: { minor: 1, currency: "KRW" }, country: null, channel: "online", test: false, items: [], createdAt: ago(30) } }, false);
+  await Promise.all([check(), ...Array.from({ length: 10 }, (_, i) => incoming(100 + i))]);
+  expect(await total()).toBe(200_010);
+});
+
+test("waits when Shopify says that we ask too much", async () => {
+  await addStore("seoul");
+  orders = [order(1, 30)];
+  busy = 2;
+  await check();
+  expect(await db.order.count()).toBe(1);
+}, 10_000);
 
 test("a very new order is left to its message", async () => {
   await addStore("seoul");

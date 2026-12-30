@@ -2,6 +2,24 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A2-2, the last 60 days (with Claude Code)
+
+### What was done
+
+- `apps/worker`: the first check of a store imports its history. `saveOldSales` saves a page of orders at once, and counts each day one time.
+- `apps/web`: a new connection starts the check at once.
+- `packages/connectors`: waits when Shopify says "too many requests".
+
+### Checked
+
+- 4 new tests: the right days in the time zone of the shop, a new sale during the import, too many requests, and when the import starts.
+- With the real Shopify: 6 orders and 1 refund of our test store, 250,000 won, as expected. This also tests a missed refund (A2-1).
+- 5,000 fake orders are saved in 2 seconds, without the time of Shopify.
+
+### Not checked yet
+
+- A real store with orders on several days.
+
 ## 30 December 2026: A2-1, the safety check (with Claude Code)
 
 ### What was done
@@ -14,10 +32,6 @@ What was done, why, and how it was checked. Newest first.
 
 - 10 new tests with a real PostgreSQL and a small fake Shopify: several pages, refunds, an old token, a refused token, a store that does not answer.
 - With the real Shopify and our test store: one order removed from a copy of the database came back exactly the same, and the token was refreshed.
-
-### Not checked yet
-
-- A missed refund with the real Shopify.
 
 ## 30 December 2026: C1-3, many sales at once (with Claude Code)
 

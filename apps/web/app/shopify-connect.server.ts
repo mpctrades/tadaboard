@@ -8,12 +8,13 @@ import {
 } from "@tadaboard/connectors";
 import { encrypt, lockShop, type Db } from "@tadaboard/db";
 import { database } from "./database.server.ts";
+import { checkNow } from "./sales-queue.server.ts";
 
 /**
  * Called by our page inside Shopify, each time a merchant opens it. Connects the
  * store the first time, and repairs the connection the next times.
  */
-export async function connectShopify(request: Request, db: Db = database()): Promise<Response> {
+export async function connectShopify(request: Request, db: Db = database(), check = checkNow): Promise<Response> {
   const { SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET, PUBLIC_URL, TOKEN_KEY } = process.env;
   if (!SHOPIFY_CLIENT_ID || !SHOPIFY_CLIENT_SECRET || !PUBLIC_URL || !TOKEN_KEY) {
     console.error("Missing setting for Shopify. See .env.example");
@@ -39,12 +40,15 @@ export async function connectShopify(request: Request, db: Db = database()): Pro
 
         const problem = await setWebhooks(domain, tokens.accessToken, webhookWishes(PUBLIC_URL)).catch((e: Error) => e);
         if (problem) console.error(`Shopify messages not set: ${domain}:`, problem.message);
+        const before = await tx.store.findUniqueOrThrow({ where: { id: storeId } });
         await tx.store.update({ where: { id: storeId }, data: { status: problem ? "BROKEN" : "CONNECTED" } });
-        return !problem;
+        // A new store has no history yet. A store that was away has missed sales.
+        return { ok: !problem, behind: !before.checkedAt || before.status !== "CONNECTED" };
       },
       { maxWait: 10_000, timeout: 60_000 },
     );
-    if (!connected) return new Response(null, { status: 502 });
+    if (connected.behind) await check();
+    if (!connected.ok) return new Response(null, { status: 502 });
     console.log(`Shopify store connected: ${domain}`);
     return new Response(null, { status: 204 });
   } catch (error) {
