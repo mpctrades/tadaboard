@@ -30,6 +30,7 @@ model Account {
   plan         Plan          @default(SOLO)
   createdAt    DateTime      @default(now()) @db.Timestamptz(3)
   users        User[]
+  loginLinks   LoginLink[]
   stores       Store[]
   screens      Screen[]
   settings     Settings?
@@ -45,15 +46,44 @@ enum Role {
 
 /// A person who logs in to our website. Never a shopper.
 model User {
-  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  accountId String   @db.Uuid
-  email     String   @unique
-  role      Role     @default(MEMBER)
-  createdAt DateTime @default(now()) @db.Timestamptz(3)
-  account   Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  accountId String    @db.Uuid
+  email     String    @unique
+  role      Role      @default(MEMBER)
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  account   Account   @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  sessions  Session[]
 
   @@index([accountId])
   @@map("user")
+}
+
+/// A link sent by e-mail. It works once.
+model LoginLink {
+  /// Hash of the token in the link, never the token.
+  tokenHash String   @id
+  email     String
+  /// Only for a new person: the account they join, and their role.
+  accountId String?  @db.Uuid
+  role      Role?
+  expiresAt DateTime @db.Timestamptz(3)
+  account   Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([accountId])
+  @@index([email])
+  @@map("login_link")
+}
+
+/// A browser that is logged in.
+model Session {
+  /// Hash of the cookie, never the cookie.
+  tokenHash String   @id
+  userId    String   @db.Uuid
+  expiresAt DateTime @db.Timestamptz(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
 }
 
 enum Platform {
@@ -91,11 +121,11 @@ model Store {
 
 /// The access token of a store. Always encrypted before it is saved.
 model Credential {
-  storeId        String @id @db.Uuid
+  storeId        String   @id @db.Uuid
   encryptedToken String
   /// When the store was last connected.
   savedAt        DateTime @default(now()) @db.Timestamptz(3)
-  store          Store  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  store          Store    @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@map("credential")
 }

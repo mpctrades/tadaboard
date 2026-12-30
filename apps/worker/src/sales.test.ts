@@ -1,4 +1,4 @@
-import type { Db } from "@tadaboard/db";
+import { changeTimeZone, type Db } from "@tadaboard/db";
 import { openTestDb } from "@tadaboard/db/test-db";
 import type { IncomingOrder, IncomingRefund } from "@tadaboard/shared";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
@@ -124,4 +124,25 @@ test("an order without an exchange rate is stored, but does not count", async ()
 
 test("an unknown store is refused", async () => {
   await expect(order(1, {}, "other.myshopify.com")).rejects.toThrow("Unknown store");
+});
+
+test("sales during a change of time zone end in the right day", async () => {
+  const early = "2027-01-19T20:00:00.000Z"; // The 20th in Seoul, the 19th in Paris.
+  const { id } = await db.account.findFirstOrThrow();
+  await order(1, { createdAt: early });
+  const change = db.$transaction((tx) => changeTimeZone(tx, id, "Europe/Paris", false));
+  await Promise.all([change, ...Array.from({ length: 20 }, (_, i) => order(i + 2, { createdAt: early }))]);
+  expect(await totals()).toEqual(["2027-01-19 210000 KRW, 21"]);
+});
+
+test("a sale that waits for the change uses the new time zone", async () => {
+  const { id } = await db.account.findFirstOrThrow();
+  let sale: Promise<unknown> | undefined;
+  await db.$transaction(async (tx) => {
+    await changeTimeZone(tx, id, "Europe/Paris", false);
+    sale = order(1, { createdAt: "2027-01-19T20:00:00.000Z" });
+    await new Promise((resolve) => setTimeout(resolve, 200)); // The sale now waits for our lock.
+  });
+  await sale;
+  expect(await totals()).toEqual(["2027-01-19 10000 KRW, 1"]);
 });

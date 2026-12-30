@@ -1,0 +1,31 @@
+// The texts of our e-mails, in English and French.
+export const mailTexts = {
+  en: {
+    login: {
+      subject: "Your Tadaboard login link",
+      text: (link: string) => `Click this link to log in. It works once, for 15 minutes:\n${link}\n\nYou did not ask for it? Then do nothing.`,
+    },
+    invitation: {
+      subject: "Join your team on Tadaboard",
+      text: (link: string) => `You are invited to a team on Tadaboard. This link works once, for 7 days:\n${link}`,
+    },
+    otherAccount: {
+      subject: "Your Tadaboard account",
+      text: "This e-mail address already has another Tadaboard account. To use this store, choose another address.",
+    },
+  },
+  fr: {
+    login: {
+      subject: "Votre lien de connexion Tadaboard",
+      text: (link: string) => `Cliquez sur ce lien pour vous connecter. Il fonctionne une fois, pendant 15 minutes :\n${link}\n\nVous n’avez rien demandé ? Alors ne faites rien.`,
+    },
+    invitation: {
+      subject: "Rejoignez votre équipe sur Tadaboard",
+      text: (link: string) => `Vous êtes invité dans une équipe sur Tadaboard. Ce lien fonctionne une fois, pendant 7 jours :\n${link}`,
+    },
+    otherAccount: {
+      subject: "Votre compte Tadaboard",
+      text: "Cette adresse e-mail a déjà un autre compte Tadaboard. Pour utiliser cette boutique, choisissez une autre adresse.",
+    },
+  },
+};

@@ -1,0 +1,94 @@
+body {
+  margin: 0;
+  color: #10231c;
+  background: #fbfaf5;
+  font: 1rem/1.5 system-ui, sans-serif;
+}
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+  padding: 0.75rem 1.5rem;
+  color: #f4f1e6;
+  background: #10231c;
+}
+header nav {
+  display: flex;
+  gap: 1rem;
+  margin-right: auto;
+}
+header a {
+  color: inherit;
+  text-decoration: none;
+}
+header a.active {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+header .quiet {
+  color: inherit;
+}
+main {
+  max-width: 36rem;
+  padding: 1.5rem;
+}
+main.narrow {
+  max-width: 24rem;
+  margin: 10vh auto 0;
+}
+label {
+  display: block;
+  margin-top: 1rem;
+  font-weight: 600;
+}
+input,
+select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.6rem;
+  border: 1px solid #6d7a74;
+  border-radius: 0.4rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+button {
+  margin-top: 1rem;
+  padding: 0.6rem 1.2rem;
+  border: 0;
+  border-radius: 0.4rem;
+  color: #10231c;
+  background: #ffc83d;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.plain {
+  margin: 0;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid currentcolor;
+  color: inherit;
+  background: none;
+  font-weight: 400;
+}
+button:disabled {
+  opacity: 0.6;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #d9d6c8;
+  overflow-wrap: anywhere;
+}
+.quiet {
+  color: #55625c;
+  font-size: 0.9rem;
+}

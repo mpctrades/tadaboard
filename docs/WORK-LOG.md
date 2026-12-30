@@ -2,6 +2,24 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: B0-3 and B1-1, login, account and team (with Claude Code)
+
+### What was done
+
+- `apps/web`: login by e-mail link, log out, the account page, the team page, in English and French. A form in the page inside Shopify sends the first link.
+- `packages/db`: two tables for the links and the logins. The count of the days moved here, because the worker and the website now both use it.
+
+### Checked
+
+- 23 new tests: links, sessions, invitations, two accounts, the time zone, and sales during a change of time zone.
+- 24 checks of the running website, some as an attacker: no login, a false signature, a form from another site, a member who tries to change the team.
+- In Chrome, on a test database, with a stand-in for Shopify: the whole path, from the first e-mail to log out. A connected screen got the new name at once.
+
+### Not checked yet
+
+- The form in the real Shopify admin.
+- A real e-mail.
+
 ## 30 December 2026: C1-1, pairing and live sales on the TV (with Claude Code)
 
 ### What was done
