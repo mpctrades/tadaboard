@@ -3,6 +3,7 @@ import { readTotals, type Db } from "@tadaboard/db";
 import type { ScreenMessage } from "@tadaboard/shared";
 import { database } from "./database.server.ts";
 import { listenToAccount, type Listen } from "./live.server.ts";
+import { trackOnline } from "./screens.server.ts";
 
 const MAX_WAITING = 200; // Messages. A TV that is this late has lost its connection.
 
@@ -20,6 +21,7 @@ export async function streamToScreen(
   const screen = token && (await db.screen.findUnique({ where: { tokenHash: hashToken(token) } }));
   if (!screen) return new Response(null, { status: 401 });
   const { id, accountId } = screen;
+  const online = trackOnline(id);
 
   let controller: ReadableStreamDefaultController<Uint8Array>;
   let timer: NodeJS.Timeout | undefined;
@@ -32,6 +34,7 @@ export async function streamToScreen(
     open = false;
     clearInterval(timer);
     stopListening();
+    online.gone();
     try {
       controller.close();
     } catch {
@@ -45,7 +48,15 @@ export async function streamToScreen(
     if ((controller.desiredSize ?? 0) < -MAX_WAITING) close();
   };
 
+  /** False when this screen was removed, paired again with a new token, or has just left. */
+  const isPaired = async () => {
+    if (await db.screen.findFirst({ where: { id, tokenHash: screen.tokenHash }, select: { id: true } })) return open;
+    send({ v: 1, type: "revoked" });
+    close();
+    return false;
+  };
   const sendSnapshot = async () => {
+    if (!(await isPaired())) return;
     const [account, numbers] = await Promise.all([
       db.account.findUniqueOrThrow({ where: { id: accountId } }),
       readTotals(db, accountId, now()),
@@ -56,11 +67,8 @@ export async function streamToScreen(
     send({ v: 1, type: "snapshot", settings, totals: numbers.totals });
   };
   const sendPing = async () => {
-    // Removed, or paired again with a new token.
-    if (!(await db.screen.findFirst({ where: { id, tokenHash: screen.tokenHash }, select: { id: true } }))) {
-      send({ v: 1, type: "revoked" });
-      return close();
-    }
+    if (!(await isPaired())) return;
+    online.seen();
     const numbers = await readTotals(db, accountId, now());
     // Midnight: the total starts again at 0, even with no sale.
     if (numbers.day !== day) send({ v: 1, type: "totals", totals: numbers.totals });
@@ -101,6 +109,7 @@ export async function streamToScreen(
   }
   if (open) timer = setInterval(() => next(sendPing), pingEvery);
   else stopListening();
+  if (open) online.seen();
   start();
 
   return new Response(body, {

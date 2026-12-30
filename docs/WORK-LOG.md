@@ -2,6 +2,22 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: B1-3, the page of the TVs (with Claude Code)
+
+### What was done
+
+- `apps/web`: the page "TVs": the list with the status, add with a code, rename, remove.
+- The live stream says when a TV is connected, and checks the TV again after each change. A removed TV stops at once.
+
+### Checked
+
+- 6 new tests with a real PostgreSQL and a real Redis: two accounts, the status, a second connection of the same TV, and a removed TV.
+- In Chrome, with the player in a second tab: the code, "Connected", a new name, then remove: the player showed a new code.
+
+### Not checked yet
+
+- A real Google TV.
+
 ## 30 December 2026: B0-3 and B1-1, login, account and team (with Claude Code)
 
 ### What was done

@@ -31,8 +31,8 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const save = (form: { name?: unknown; timeZone?: unknown }, publish = vi.fn(async () => 1)) =>
-  saveAccount(owner, { name: "Seoul", timeZone: "Asia/Seoul", ...form }, db, publish);
+const save = (form: { name?: unknown; timeZone?: unknown }, refresh = vi.fn(async () => {})) =>
+  saveAccount(owner, { name: "Seoul", timeZone: "Asia/Seoul", ...form }, db, refresh);
 const addOrder = (createdAt: string, amount: number, refund?: { createdAt: string; amount: number }) =>
   db.order.create({
     data: {
@@ -45,10 +45,10 @@ const days = async () =>
   (await db.dailyTotal.findMany({ orderBy: { day: "asc" } })).map((t) => `${t.day.toISOString().slice(0, 10)} ${t.amount}, ${t.orders}`);
 
 test("saves the name, and tells the screens of this account only", async () => {
-  const publish = vi.fn(async () => 1);
-  expect(await save({ name: "  My shop " }, publish)).toBeNull();
+  const refresh = vi.fn(async () => {});
+  expect(await save({ name: "  My shop " }, refresh)).toBeNull();
   expect(await db.account.findMany({ orderBy: { name: "asc" }, select: { name: true } })).toEqual([{ name: "My shop" }, { name: "busan" }]);
-  expect(publish.mock.calls).toEqual([[`account:${owner.accountId}`, '{"v":1,"type":"refresh"}']]);
+  expect(refresh.mock.calls).toEqual([[owner.accountId]]);
 });
 
 test("a new time zone counts all the days again", async () => {
@@ -70,12 +70,6 @@ test("the database knows every time zone of the list", async () => {
   const known = await db.$queryRaw<{ name: string }[]>`SELECT "name" FROM pg_timezone_names`;
   const names = new Set(known.map(({ name }) => name));
   expect(timeZones("Asia/Seoul").filter((zone) => !names.has(zone))).toEqual([]);
-});
-
-test("the change is saved even when the screens cannot be told", async () => {
-  const error = vi.spyOn(console, "error").mockImplementation(() => {});
-  expect(await save({ name: "New" }, vi.fn(async () => Promise.reject(new Error("no Redis"))))).toBeNull();
-  expect(error).toHaveBeenCalledOnce();
 });
 
 test("the team shows its people and its invitations, not those of others", async () => {

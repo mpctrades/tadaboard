@@ -1,8 +1,8 @@
 import { changeTimeZone, type Db } from "@tadaboard/db";
-import { accountChannel, readConfig, type LiveMessage } from "@tadaboard/shared";
+import { readConfig } from "@tadaboard/shared";
 import { database } from "./database.server.ts";
 import type { User } from "./login.server.ts";
-import { redis } from "./redis.server.ts";
+import { refreshScreens } from "./refresh.server.ts";
 
 /** The time zones to choose from. Keeps the current one, even if this list does not know it. */
 export function timeZones(current: string): string[] {
@@ -16,7 +16,7 @@ export async function saveAccount(
   user: User,
   form: { name: unknown; timeZone: unknown },
   db: Db = database(),
-  publish: (channel: string, message: string) => Promise<unknown> = (...message) => redis().publish(...message),
+  refresh = refreshScreens,
 ): Promise<AccountError | null> {
   const id = user.accountId;
   const account = await db.account.findUniqueOrThrow({ where: { id } });
@@ -33,11 +33,7 @@ export async function saveAccount(
     },
     { maxWait: 10_000, timeout: 60_000 },
   );
-  // The change is saved: without Redis, the TVs show it at their next connection.
-  const message: LiveMessage = { v: 1, type: "refresh" };
-  await publish(accountChannel(id), JSON.stringify(message)).catch((error: Error) =>
-    console.error("The screens were not told:", error.message),
-  );
+  await refresh(id);
   return null;
 }
 

@@ -108,6 +108,13 @@
 - We have no e-mail service yet. On a Mac the e-mail appears in the terminal. In production, sending fails on purpose, so no link reaches a log.
 - The server must limit the requests for each visitor (A0-5). We already limit the e-mails for each address.
 
+## Made during B1-3 (to confirm in review)
+
+- Every person of the team can add, rename and remove a TV.
+- "Connected" is kept in Redis for 70 seconds, and renewed with each ping. After a power cut, a TV can look connected for up to 70 seconds.
+- A TV can be added from the website and from the page inside Shopify. Both share the limit of 10 wrong codes for each account.
+- There is no limit on the number of TVs yet.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
