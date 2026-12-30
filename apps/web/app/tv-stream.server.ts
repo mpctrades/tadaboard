@@ -50,8 +50,10 @@ export async function streamToScreen(
 
   /** False when this screen was removed, paired again with a new token, or has just left. */
   const isPaired = async () => {
-    if (await db.screen.findFirst({ where: { id, tokenHash: screen.tokenHash }, select: { id: true } })) return open;
-    send({ v: 1, type: "revoked" });
+    const current = await db.screen.findFirst({ where: { id, tokenHash: screen.tokenHash }, select: { accountId: true } });
+    if (current?.accountId === accountId) return open;
+    // Moved to another account with its store: the TV connects again, and then listens to the new one.
+    if (!current) send({ v: 1, type: "revoked" });
     close();
     return false;
   };

@@ -115,6 +115,15 @@
 - A TV can be added from the website and from the page inside Shopify. Both share the limit of 10 wrong codes for each account.
 - There is no limit on the number of TVs yet.
 
+## Made during B1-2 (to confirm in review)
+
+- To add a second store, the owner installs Tadaboard in it, opens it in Shopify and types their e-mail. The link in the e-mail adds the store to their account.
+- The sales and the TVs of the store come too. Its days are counted again with the time zone of the account.
+- A store whose account already has people never moves. Only an owner can add a store, not a member.
+- All stores of one account must have the same currency until A2-3.
+- Every person of the team can change the name and the colour of a store.
+- To disconnect a store, the merchant removes the app in Shopify.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

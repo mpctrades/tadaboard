@@ -47,7 +47,7 @@ export default function Screens() {
       <h1>{t.screens}</h1>
       <p role="status">{!busy && result && t[result]}</p>
       {screens.length === 0 && <p>{t.noScreens}</p>}
-      <ul className="screens">
+      <ul className="forms">
         {screens.map(({ id, name, online }) => (
           // The name is in the key, so the form closes after a change.
           <li key={`${id} ${name}`}>

@@ -94,8 +94,24 @@ details[open] {
 summary {
   cursor: pointer;
 }
-.screens li {
+.forms li {
   flex-wrap: wrap;
+}
+li.problem {
+  padding-left: 0.75rem;
+  border-left: 4px solid #b3261e;
+}
+.dot {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border: 1px solid #6d7a74;
+  border-radius: 50%;
+}
+input[type="color"] {
+  width: 4rem;
+  height: 2.75rem;
+  padding: 0.2rem;
 }
 .quiet {
   color: #55625c;

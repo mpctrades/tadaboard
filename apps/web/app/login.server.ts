@@ -1,9 +1,11 @@
 import { randomBytes } from "node:crypto";
-import type { Db } from "@tadaboard/db";
+import { moveStore, type Db } from "@tadaboard/db";
+import { readConfig } from "@tadaboard/shared";
 import { redirect } from "react-router";
 import { database } from "./database.server.ts";
 import { sendMail } from "./mail.server.ts";
 import { mailTexts } from "./mail-texts.server.ts";
+import { refreshScreens } from "./refresh.server.ts";
 import type { Language } from "./texts.ts";
 import { countTry } from "./tries.server.ts";
 import { hashToken } from "./tv-stream.server.ts";
@@ -34,16 +36,17 @@ function website(): string {
   return process.env.PUBLIC_URL;
 }
 
-type Newcomer = { accountId: string; role: User["role"] };
+/** What else the link does: a new person joins an account, or a store joins the account of its owner. */
+type Extra = { accountId: string; role: User["role"] } | { storeId: string };
 
-async function sendLink(db: Db, email: string, language: Language, newcomer?: Newcomer): Promise<void> {
+async function sendLink(db: Db, email: string, language: Language, extra?: Extra): Promise<void> {
   const token = randomBytes(32).toString("base64url");
-  const invited = newcomer?.role === "MEMBER";
+  const kind = !extra ? "login" : "storeId" in extra ? "addStore" : extra.role === "MEMBER" ? "invitation" : "login";
   await db.loginLink.deleteMany({ where: { expiresAt: { lt: new Date() } } });
-  const expiresAt = new Date(Date.now() + (invited ? INVITATION_VALID : LINK_VALID));
-  await db.loginLink.create({ data: { tokenHash: hashToken(token), email, expiresAt, ...newcomer } });
+  const expiresAt = new Date(Date.now() + (kind === "invitation" ? INVITATION_VALID : LINK_VALID));
+  await db.loginLink.create({ data: { tokenHash: hashToken(token), email, expiresAt, ...extra } });
   const link = new URL(`/login/link?token=${token}`, website()).href;
-  const { subject, text } = mailTexts[language][invited ? "invitation" : "login"];
+  const { subject, text } = mailTexts[language][kind];
   await sendMail({ to: email, subject, text: text(link) });
 }
 
@@ -55,23 +58,27 @@ export async function requestLogin(email: string, language: Language, db: Db = d
 
 /**
  * Our page inside Shopify: Shopify has checked that this person manages the store.
- * The first one becomes the owner of the account. "ask-owner": the account has an
- * owner, and this person is not in the team.
+ * The first one becomes the owner of the account. If they already own another
+ * account, the link adds this store to it. "ask-owner": the account has an owner,
+ * and this person is not in the team.
  */
 export async function requestShopLogin(
-  accountId: string,
+  store: { id: string; accountId: string },
   email: string,
   language: Language,
   db: Db = database(),
 ): Promise<"sent" | "ask-owner" | "too-many"> {
+  const { accountId } = store;
   if (!(await countTry(`mail:${hashToken(email)}`, MAILS))) return "too-many";
   const [user, owner] = await Promise.all([
     db.user.findUnique({ where: { email } }),
     db.user.findFirst({ where: { accountId, role: "OWNER" } }),
   ]);
   if (owner && user?.accountId !== accountId) return "ask-owner";
-  if (user && user.accountId !== accountId) {
-    // One person has one account. Only the e-mail says so, or a merchant could look for our customers.
+  if (user && user.accountId !== accountId && user.role === "OWNER") {
+    await sendLink(db, email, language, { storeId: store.id });
+  } else if (user && user.accountId !== accountId) {
+    // One person has one account, and a member cannot add a store. Only the e-mail says so, or a merchant could look for our customers.
     await sendMail({ to: email, ...mailTexts[language].otherAccount });
   } else {
     await sendLink(db, email, language, user ? undefined : { accountId, role: "OWNER" });
@@ -89,14 +96,24 @@ export async function invite(accountId: string, email: string, language: Languag
   return "sent";
 }
 
-/** Whose link is it? Null when it is wrong, used or too old. Does not use the link. */
-export async function linkEmail(token: string, db: Db = database()): Promise<string | null> {
-  const link = await db.loginLink.findUnique({ where: { tokenHash: hashToken(token) } });
-  return link && link.expiresAt > new Date() ? link.email : null;
+export type LinkInfo = { email: string; store: string | null; currencies: [store: string, account: string] | null };
+
+/** What the link does. Null when it is wrong, used or too old. Does not use the link. */
+export async function readLink(token: string, db: Db = database()): Promise<LinkInfo | null> {
+  const link = await db.loginLink.findUnique({ where: { tokenHash: hashToken(token) }, include: { store: { include: { account: true } } } });
+  if (!link || link.expiresAt < new Date()) return null;
+  const { email, store } = link;
+  if (!store) return { email, store: null, currencies: null };
+  const user = await db.user.findUnique({ where: { email }, include: { account: true } });
+  if (!user) return null;
+  const currencies: [string, string] = [store.account.currency, user.account.currency];
+  return { email, store: store.name, currencies: currencies[0] === currencies[1] ? null : currencies };
 }
 
 /** Uses the link. Returns the cookie of the new session, or null. */
 export async function openLink(token: string, db: Db = database()): Promise<string | null> {
+  const { countTestOrders } = readConfig(process.env);
+  let movedFrom: string | undefined;
   const user = await db.$transaction(async (tx) => {
     const found = await tx.loginLink.findUnique({ where: { tokenHash: hashToken(token) } });
     if (!found) return null;
@@ -104,20 +121,28 @@ export async function openLink(token: string, db: Db = database()): Promise<stri
     // removePerson takes the same lock.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`email:${found.email}`}, 0))`;
     // Deleting it makes it work once, even with two clicks at the same moment.
-    const [link] = await tx.$queryRaw<{ email: string; accountId: string | null; role: User["role"] | null; valid: boolean }[]>`
+    const [link] = await tx.$queryRaw<{ email: string; accountId: string | null; role: User["role"] | null; storeId: string | null; valid: boolean }[]>`
       DELETE FROM "login_link" WHERE "tokenHash" = ${hashToken(token)}
-      RETURNING "email", "accountId", "role"::text AS "role", "expiresAt" > ${new Date().toISOString()}::timestamptz AS "valid"`;
+      RETURNING "email", "accountId", "role"::text AS "role", "storeId", "expiresAt" > ${new Date().toISOString()}::timestamptz AS "valid"`;
     if (!link?.valid) return null;
-    const { email, accountId, role } = link;
+    const { email, accountId, role, storeId } = link;
     // Two people at the same moment must not both become the owner.
     if (accountId) await tx.$executeRaw`SELECT 1 FROM "account" WHERE "id" = ${accountId}::uuid FOR UPDATE`;
     const known = await tx.user.findUnique({ where: { email } });
+    if (storeId) {
+      if (known?.role !== "OWNER") return null;
+      const store = await tx.store.findUniqueOrThrow({ where: { id: storeId } });
+      if (!(await moveStore(tx, storeId, store.accountId, known.accountId, countTestOrders))) return null;
+      movedFrom = store.accountId;
+      return known;
+    }
     if (known || !accountId || !role) return known;
     if (role === "OWNER" && (await tx.user.count({ where: { accountId, role } })) > 0) return null;
     await tx.loginLink.deleteMany({ where: { email, accountId } });
     return tx.user.create({ data: { email, accountId, role } });
-  });
+  }, { maxWait: 10_000, timeout: 60_000 });
   if (!user) return null;
+  if (movedFrom) await Promise.all([refreshScreens(movedFrom), refreshScreens(user.accountId)]);
   const cookie = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * DAY);
   await db.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });

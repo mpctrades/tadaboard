@@ -10,6 +10,6 @@ export async function action({ request }: Pick<ActionFunctionArgs, "request">) {
   if (store instanceof Response) return store;
   const email = readEmail(await readText(request, "email"));
   if (!email) return new Response(null, { status: 400 });
-  const result = await requestShopLogin(store.accountId, email, readLanguage(request));
+  const result = await requestShopLogin(store, email, readLanguage(request));
   return new Response(null, { status: { sent: 204, "ask-owner": 403, "too-many": 429 }[result] });
 }
