@@ -1,4 +1,4 @@
-import type { IncomingOrder, IncomingRefund } from "@tadaboard/shared";
+import type { IncomingCancel, IncomingOrder, IncomingRefund } from "@tadaboard/shared";
 import { ask } from "./shopify-access.ts";
 import { toMinor } from "./shopify.ts";
 
@@ -9,6 +9,7 @@ type ShopifyMoney = { amount: string; currencyCode: string };
 type Node = {
   id: string;
   createdAt: string;
+  cancelledAt: string | null;
   test: boolean;
   sourceName: string | null;
   originalTotalPriceSet: { shopMoney: ShopifyMoney; presentmentMoney: ShopifyMoney };
@@ -25,7 +26,7 @@ const QUERY = `query ($search: String!, $after: String) {
   orders(first: 50, after: $after, query: $search, sortKey: UPDATED_AT) {
     pageInfo { hasNextPage endCursor }
     nodes {
-      id createdAt test sourceName
+      id createdAt cancelledAt test sourceName
       originalTotalPriceSet { shopMoney { amount currencyCode } presentmentMoney { amount currencyCode } }
       shippingAddress { countryCodeV2 }
       refunds(first: 20) {
@@ -36,7 +37,7 @@ const QUERY = `query ($search: String!, $after: String) {
   }
 }`;
 
-export type RecentSales = { order: IncomingOrder; refunds: IncomingRefund[] };
+export type RecentSales = { order: IncomingOrder; refunds: IncomingRefund[]; cancel: IncomingCancel | null };
 
 const money = ({ amount, currencyCode }: ShopifyMoney) => ({ minor: toMinor(amount, currencyCode), currency: currencyCode });
 
@@ -72,6 +73,7 @@ export async function* readRecentSales(shop: string, accessToken: string, since:
           createdAt: node.createdAt,
         },
         refunds: readRefunds(node),
+        cancel: node.cancelledAt ? { externalId: node.id, cancelledAt: node.cancelledAt } : null,
       };
     });
     after = orders.pageInfo.hasNextPage ? orders.pageInfo.endCursor : null;

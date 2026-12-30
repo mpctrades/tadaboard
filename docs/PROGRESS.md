@@ -35,3 +35,4 @@
 |---|---|---|
 | A2-1 | In review | Every 10 minutes, the worker reads the recent orders of each store. A missing order came back from the real Shopify on 30 December. Left: review |
 | A2-2 | In review | A new store gets its last 60 days of orders and refunds as soon as it connects. The total of the real test store was right on 30 December. Left: show the comparison with yesterday on the TV (a theme or C2-2), review |
+| A2-4 | In review | A cancelled order leaves the total with no sound, and its refunds too. A real cancellation in the test store lowered the total on 30 December. Left: review |

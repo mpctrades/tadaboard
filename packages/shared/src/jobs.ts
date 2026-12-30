@@ -34,8 +34,15 @@ export type IncomingRefund = {
   createdAt: string;
 };
 
+/** A cancelled order does not count any more, and its refunds neither. */
+export type IncomingCancel = {
+  externalId: string;
+  /** ISO 8601 in UTC. */
+  cancelledAt: string;
+};
+
 export type SalesJob = {
   platform: "shopify";
   /** For example "demo.myshopify.com". */
   storeDomain: string;
-} & ({ type: "order"; order: IncomingOrder } | { type: "refund"; refund: IncomingRefund });
+} & ({ type: "order"; order: IncomingOrder } | { type: "refund"; refund: IncomingRefund } | { type: "cancel"; cancel: IncomingCancel });

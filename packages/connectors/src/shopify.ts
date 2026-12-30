@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { IncomingOrder, IncomingRefund, Money, OrderItem } from "@tadaboard/shared";
+import type { IncomingCancel, IncomingOrder, IncomingRefund, Money, OrderItem } from "@tadaboard/shared";
 
 // Reads what Shopify sends. Never read the name, e-mail, phone or street of a shopper.
 
@@ -53,9 +53,9 @@ function id(payload: unknown, kind: "Order" | "Refund"): string {
   return value;
 }
 
-function createdAt(payload: unknown): string {
-  const date = new Date(text(field(payload, "created_at"), "created_at"));
-  if (Number.isNaN(date.getTime())) throw invalid("created_at");
+function time(payload: unknown, name: "created_at" | "cancelled_at"): string {
+  const date = new Date(text(field(payload, name), name));
+  if (Number.isNaN(date.getTime())) throw invalid(name);
   return date.toISOString();
 }
 
@@ -85,9 +85,15 @@ export function readShopifyOrder(payload: unknown): IncomingOrder {
     channel: field(payload, "source_name") === "pos" ? "pos" : "online",
     test: field(payload, "test") === true,
     items: readItems(field(payload, "line_items")),
-    createdAt: createdAt(payload),
+    createdAt: time(payload, "created_at"),
   };
 }
+
+/** Reads an orders/cancelled message. */
+export const readShopifyCancel = (payload: unknown): IncomingCancel => ({
+  externalId: id(payload, "Order"),
+  cancelledAt: time(payload, "cancelled_at"),
+});
 
 /** Reads a refunds/create message. Null when no money goes back, for example a restock only. */
 export function readShopifyRefund(payload: unknown): IncomingRefund | null {
@@ -113,6 +119,6 @@ export function readShopifyRefund(payload: unknown): IncomingRefund | null {
     externalId,
     orderExternalId: `gid://shopify/Order/${orderId}`,
     amount: { minor, currency },
-    createdAt: createdAt(payload),
+    createdAt: time(payload, "created_at"),
   };
 }

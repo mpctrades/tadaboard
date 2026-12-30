@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { isFromShopify, parseShopifyJson, readShopifyOrder, readShopifyRefund, toMinor } from "./shopify.ts";
+import { isFromShopify, parseShopifyJson, readShopifyCancel, readShopifyOrder, readShopifyRefund, toMinor } from "./shopify.ts";
 
 test("accepts only the signature made with our secret", () => {
   const body = Buffer.from('{"price":"₩1"}');
@@ -90,4 +90,10 @@ test("a refund that gives no money back is not a refund for us", () => {
 test("never guesses the currency of a refund", () => {
   expect(() => readRefund({ ...transaction, currency: null })).toThrow("currency");
   expect(() => readRefund(transaction, { ...transaction, currency: "USD" })).toThrow("currency");
+});
+
+test("reads a cancelled order", () => {
+  const cancelled = { admin_graphql_api_id: "gid://shopify/Order/7", cancelled_at: "2027-01-05T09:00:00+09:00" };
+  expect(readShopifyCancel(cancelled)).toEqual({ externalId: "gid://shopify/Order/7", cancelledAt: "2027-01-05T00:00:00.000Z" });
+  expect(() => readShopifyCancel({ ...cancelled, cancelled_at: null })).toThrow("cancelled_at");
 });

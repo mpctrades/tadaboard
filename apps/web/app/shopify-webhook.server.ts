@@ -1,4 +1,4 @@
-import { isFromShopify, isShopDomain, parseShopifyJson, readShopifyOrder, readShopifyRefund } from "@tadaboard/connectors";
+import { isFromShopify, isShopDomain, parseShopifyJson, readShopifyCancel, readShopifyOrder, readShopifyRefund } from "@tadaboard/connectors";
 import type { SalesJob } from "@tadaboard/shared";
 import { addSale } from "./sales-queue.server.ts";
 import { disconnectShopify } from "./shopify-connect.server.ts";
@@ -11,6 +11,7 @@ function readJob(type: SalesJob["type"], body: string, storeDomain: string | nul
   }
   const payload = parseShopifyJson(body);
   if (type === "order") return { platform: "shopify", storeDomain, type, order: readShopifyOrder(payload) };
+  if (type === "cancel") return { platform: "shopify", storeDomain, type, cancel: readShopifyCancel(payload) };
   const refund = readShopifyRefund(payload);
   return refund && { platform: "shopify", storeDomain, type, refund };
 }

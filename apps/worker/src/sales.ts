@@ -1,5 +1,5 @@
 import { countDay, type Db } from "@tadaboard/db";
-import type { IncomingOrder, IncomingRefund, Money, SaleMessage, SalesJob } from "@tadaboard/shared";
+import type { IncomingCancel, IncomingOrder, IncomingRefund, Money, SaleMessage, SalesJob } from "@tadaboard/shared";
 
 // The sales engine: stores each order and refund once, then counts the day again
 // from what is stored. Counting again, instead of adding, keeps the total right
@@ -14,24 +14,36 @@ export type Outcome = {
 type Transaction = Parameters<Parameters<Db["$transaction"]>[0]>[0];
 type Shop = { id: string; timeZone: string; currency: string };
 
-/** Handles one order or refund from the queue. When it throws, the queue tries again later. */
+/** Handles one order, refund or cancellation from the queue. When it throws, the queue tries again later. */
 export function handleSale(db: Db, job: SalesJob, countTestOrders: boolean): Promise<Outcome> {
   return db.$transaction(async (tx) => {
     const { accountId, shop } = await lockStore(tx, job.storeDomain);
     let sale: Outcome["sale"] = null;
+    let moments: string[] = [];
     if (job.type === "order") {
       const orderId = await saveOrder(tx, shop, job.order);
-      if (!orderId) return { result: "duplicate", accountId, sale };
-      sale = toSale(orderId, shop, job.order, countTestOrders);
-    } else if (!(await saveRefund(tx, shop, job.refund))) {
-      return { result: "duplicate", accountId, sale };
+      if (orderId) {
+        sale = toSale(orderId, shop, job.order, countTestOrders);
+        moments = [job.order.createdAt];
+      }
+    } else if (job.type === "refund") {
+      if (await saveRefund(tx, shop, job.refund)) moments = [job.refund.createdAt];
+    } else {
+      moments = await saveCancel(tx, shop, job.cancel);
     }
-    await countDay(tx, shop, job.type === "order" ? job.order.createdAt : job.refund.createdAt, countTestOrders);
-    return { result: "saved", accountId, sale };
+    await countDays(tx, shop, moments, countTestOrders);
+    return { result: moments.length > 0 ? "saved" : "duplicate", accountId, sale };
   });
 }
 
-export type OldSales = { order: IncomingOrder; refunds: IncomingRefund[] };
+/** Counts each day of these moments, one time. */
+async function countDays(tx: Transaction, shop: Shop, moments: string[], countTestOrders: boolean): Promise<void> {
+  const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone: shop.timeZone });
+  const days = new Map(moments.map((moment) => [dayOf.format(new Date(moment)), moment]));
+  for (const moment of days.values()) await countDay(tx, shop, moment, countTestOrders);
+}
+
+export type OldSales = { order: IncomingOrder; refunds: IncomingRefund[]; cancel: IncomingCancel | null };
 
 /**
  * Saves many old sales at once, then counts each of their days one time. A sale that
@@ -48,13 +60,12 @@ export function saveOldSales(
       const { accountId, shop } = await lockStore(tx, storeDomain);
       const saved: string[] = [];
       const problems: string[] = [];
-      const days = new Map<string, string>(); // One moment for each day.
-      const dayOf = new Intl.DateTimeFormat("en-CA", { timeZone: shop.timeZone });
+      const moments: string[] = [];
       const done = ({ externalId, createdAt }: { externalId: string; createdAt: string }) => {
         saved.push(externalId);
-        days.set(dayOf.format(new Date(createdAt)), createdAt);
+        moments.push(createdAt);
       };
-      for (const { order, refunds } of sales) {
+      for (const { order, refunds, cancel } of sales) {
         if (await saveOrder(tx, shop, order)) done(order);
         for (const refund of refunds) {
           try {
@@ -63,8 +74,11 @@ export function saveOldSales(
             problems.push(`${refund.externalId}: ${(error as Error).message}`);
           }
         }
+        const cancelled = cancel ? await saveCancel(tx, shop, cancel) : [];
+        if (cancelled.length > 0) saved.push(`cancelled ${order.externalId}`);
+        moments.push(...cancelled);
       }
-      for (const moment of days.values()) await countDay(tx, shop, moment, countTestOrders);
+      await countDays(tx, shop, moments, countTestOrders);
       return { accountId, saved, problems };
     },
     { maxWait: 10_000, timeout: 60_000 },
@@ -157,4 +171,17 @@ async function saveRefund(tx: Transaction, shop: Shop, refund: IncomingRefund): 
     },
   });
   return true;
+}
+
+/** Returns the moments whose day changes: the order, and its refunds. Nothing when we already know it. */
+async function saveCancel(tx: Transaction, shop: Shop, { externalId, cancelledAt }: IncomingCancel): Promise<string[]> {
+  const order = await tx.order.findUnique({
+    where: { storeId_externalId: { storeId: shop.id, externalId } },
+    include: { refunds: true },
+  });
+  // The cancellation can arrive before its order: the queue tries again.
+  if (!order) throw new Error("The cancelled order is not here yet");
+  if (order.cancelledAt) return [];
+  await tx.order.update({ where: { id: order.id }, data: { cancelledAt } });
+  return [order, ...order.refunds].map(({ createdAt }) => createdAt.toISOString());
 }

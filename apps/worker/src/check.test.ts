@@ -24,7 +24,7 @@ const settings: CheckSettings = { app: { clientId: "client1", clientSecret: "tes
 type Webhook = ReturnType<typeof webhookWishes>[number] & { id: string };
 const won = (amount: number) => ({ amount: `${amount}.0`, currencyCode: "KRW" });
 const order = (id: number, minutes: number, amount = 10_000, refunds: object[] = []) => ({
-  id: `gid://shopify/Order/${id}`, createdAt: ago(minutes), test: false, sourceName: "web",
+  id: `gid://shopify/Order/${id}`, createdAt: ago(minutes), cancelledAt: null as string | null, test: false, sourceName: "web",
   originalTotalPriceSet: { shopMoney: won(amount), presentmentMoney: won(amount) }, shippingAddress: { countryCodeV2: "KR" }, refunds,
 });
 const refund = (id: number, amount: number, status = "SUCCESS") => ({
@@ -159,6 +159,23 @@ test("missed refunds are found, also when they are pending", async () => {
   expect(await total()).toBe(6_000);
 });
 
+test("a missed cancellation is found, for a known order and for a new one", async () => {
+  await addStore("seoul");
+  orders = [order(1, 30), order(2, 20)];
+  await check();
+  expect(await total()).toBe(20_000);
+  told = [];
+  orders = [{ ...orders[0]!, cancelledAt: ago(5) }, orders[1]!];
+  await check();
+  await check();
+  expect(await total()).toBe(10_000);
+  expect(told.map(({ sale }) => sale)).toEqual([null]);
+  orders = [{ ...order(3, 10, 10_000, [refund(1, 4_000)]), cancelledAt: ago(5) }];
+  await check();
+  expect(await total()).toBe(10_000);
+  expect(await db.order.count({ where: { cancelledAt: { not: null } } })).toBe(2);
+});
+
 test("an old token is renewed before the check, and the date of the connection stays", async () => {
   const id = await addStore("seoul", 4);
   orders = [order(1, 30)];
@@ -201,7 +218,7 @@ test("a missing message is asked again", async () => {
   await addStore("seoul");
   webhooks = webhooks.filter(({ topic }) => topic !== "ORDERS_CREATE");
   await check();
-  expect(webhooks.map(({ topic }) => topic).sort()).toEqual(["APP_UNINSTALLED", "ORDERS_CREATE", "REFUNDS_CREATE"]);
+  expect(webhooks.map(({ topic }) => topic).sort()).toEqual(["APP_UNINSTALLED", "ORDERS_CANCELLED", "ORDERS_CREATE", "REFUNDS_CREATE"]);
 });
 
 test("one sale that cannot be saved does not stop the others, and is read again for one day only", async () => {
