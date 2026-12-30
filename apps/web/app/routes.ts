@@ -13,6 +13,7 @@ export default [
   route("shopify/connect", "routes/shopify-connect.ts"),
   route("shopify/login", "routes/shopify-login.ts"),
   route("shopify/pair", "routes/shopify-pair.ts"),
+  route("shopify/summary", "routes/shopify-summary.ts"),
   route("webhooks/shopify/app-uninstalled", "routes/shopify-app-uninstalled.ts"),
   route("webhooks/shopify/orders-create", "routes/shopify-orders-create.ts"),
   route("webhooks/shopify/refunds-create", "routes/shopify-refunds-create.ts"),

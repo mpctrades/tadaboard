@@ -2,6 +2,23 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: B1-4, the page inside Shopify (with Claude Code)
+
+### What was done
+
+- `apps/web`: the page inside Shopify shows the plan, the store and how many TVs are connected. It has the button "Open my dashboard".
+- New address `/shopify/summary`, signed by Shopify like the others.
+
+### Checked
+
+- 2 new tests with a real PostgreSQL and a real Redis: two accounts, and a request that Shopify did not sign.
+- In Chrome, with a stand-in for Shopify: a TV added, a login link, then the button instead of the form.
+- In the real Shopify, on our test store: the plan, the login form, the link, then "Open my dashboard" in a new tab.
+
+### Not checked yet
+
+- A real e-mail: the link is still printed in the terminal.
+
 ## 30 December 2026: B1-2, the page of the stores (with Claude Code)
 
 ### What was done

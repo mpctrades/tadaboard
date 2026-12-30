@@ -26,3 +26,4 @@
 | B1-1 | In review | The name, the time zone and the team can be changed, on a test database. Left: the form in the real Shopify, review |
 | B1-3 | In review | A page shows the TVs and their status, adds one with its code, renames and removes it. A removed TV stops at once. Left: a real TV, review |
 | B1-2 | In review | A page shows the stores and their status, and changes their name and colour. An owner adds a second store with a link by e-mail. Left: the real Shopify, review |
+| B1-4 | In review | The page inside Shopify shows the plan, the store and the TVs, and opens the dashboard. Tested in the real Shopify. Left: review |
