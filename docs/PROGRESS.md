@@ -20,4 +20,5 @@
 | A1-1 | In review | Install, uninstall and reinstall worked on the real test store on 30 December. Left: review |
 | A1-2 | In review | A real order and a real refund from the test store went through the queue to the worker on 30 December. Left: review |
 | A1-3 | In review | Orders and refunds are stored once, and the day totals are counted. A real order was stored and counted on 30 December. Left: review |
-| A1-4 | In review | A sale goes from a signed order to the live stream, and the totals are right after a restart or a lost connection. Checked with a test client, not on a TV: that is C1-1. Left: review |
+| A1-4 | In review | A sale goes from a signed order to the live stream, and the totals are right after a restart or a lost connection. Left: review |
+| C1-1 | In review | The demo of 29 January works on an emulator: a real order of the test store rings on the Google TV app, and after a cut the total is right with no old sound. Left: a real Google TV, review |

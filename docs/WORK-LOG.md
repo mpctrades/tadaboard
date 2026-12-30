@@ -2,6 +2,33 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: C1-1, pairing and live sales on the TV (with Claude Code)
+
+### What was done
+
+- `apps/player`: shows the code of a new TV, keeps its token, plays the live stream, and connects again after a cut.
+- `apps/web`: the two pairing addresses for the TV, and the form "Add a TV" in the page inside Shopify (English and French).
+
+### Checked
+
+- 14 new tests: the code, its end after 10 minutes, a double click, another account, too many wrong codes, cuts, a silent server, and the age of a sale.
+- The real Google TV app on an Android 16 phone emulator, with a throwaway database and signed fake orders: the code, the pairing, a sale, a restart of the app, two orders during a cut (right total, no old sale shown), and a removed screen.
+
+- On the real test store, with the app on the emulator: a wrong code refused, the right code accepted, then an order of 45,000 KRW shown and heard about half a second after the message of Shopify. Two more orders during a cut: the total was right (180,000 KRW, 4 orders), with no old sound.
+
+### Good to know
+
+- `adb` can crash because of the name of another device on the network. Start it with `ADB_MDNS=0`.
+
+### Not checked yet
+
+- A real Google TV, and its loudspeaker: the sound was measured inside the app.
+- A cut of the Wi-Fi itself, for 5 minutes: we stopped the server of the player for about 1 minute.
+
+### Next
+
+- B1-3: a page to see and remove the screens. Until then, a paired TV can only be removed in the database.
+
 ## 30 December 2026: A1-4, the live stream to the TV (with Claude Code)
 
 ### What was done

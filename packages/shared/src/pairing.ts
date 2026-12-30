@@ -8,5 +8,5 @@ export type PairResponse = { code: string; secret: string };
 /** Body of POST /api/tv/pair/status. */
 export type PairStatusRequest = { secret: string };
 
-/** Answer of POST /api/tv/pair/status. */
+/** Answer of POST /api/tv/pair/status. With 404, the code is over: ask for a new one. */
 export type PairStatusResponse = { status: "waiting" } | { status: "accepted"; token: string };

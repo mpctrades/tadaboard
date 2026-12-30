@@ -6,10 +6,15 @@
     <title>Tadaboard screen</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
-  <body>
+  <body class="starting">
+    <section id="pairing">
+      <h1>Connect this TV</h1>
+      <p>Open Tadaboard in your Shopify admin, and type this code:</p>
+      <p id="code"></p>
+    </section>
     <header>
       <span id="store"></span>
-      <span>Demo: fake sales</span>
+      <span id="note" role="status">Connecting…</span>
     </header>
     <main>
       <p>Sales today</p>

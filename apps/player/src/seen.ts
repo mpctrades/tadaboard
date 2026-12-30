@@ -8,3 +8,6 @@ export function createSeen(limit = 1000): (id: string) => boolean {
     return true;
   };
 }
+
+/** Page 5: a sale older than 60 seconds only updates the numbers, with no sound. */
+export const isOld = (occurredAt: string, now: number) => now - Date.parse(occurredAt) > 60_000;
