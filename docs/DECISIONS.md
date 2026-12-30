@@ -52,11 +52,20 @@
 - The app empties the page when the user leaves it, so no sale rings in the background.
 - The first sale sound is made by the code, so it needs no licence.
 
+## Made during A1-3 (to confirm in review)
+
+- After each order or refund, the worker counts that day again from the stored orders. It never adds to the old total, so a message that comes twice cannot change it.
+- When a customer pays in another currency, the total uses the amount in the currency of the shop, which Shopify sends with the order. A refund uses the rate of its order.
+- If the shop does not use the account currency either, the order is stored but does not count. This waits for the exchange rates (A2-3).
+- A refund that arrives before its order is tried again, for about 2 minutes. Then it stays in the queue as failed for 14 days.
+- The refund of an order that does not count does not lower the total.
+- The tests of the sales engine use a real PostgreSQL, also in CI. On a Mac, Docker must run.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?
 2. Which sprint 4 tasks must be finished before the submission on 5 March?
-3. Where do the currency exchange rates come from?
+3. Where do the currency exchange rates come from? Needed only when a shop and its account use different currencies.
 
 ## Questions for the team (A0-4)
 

@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import type { IncomingOrder, IncomingRefund } from "@tadaboard/shared";
+import type { IncomingOrder, IncomingRefund, Money } from "@tadaboard/shared";
 
 // Reads what Shopify sends. Never read the name, e-mail, phone or street of a shopper.
 
@@ -59,14 +59,19 @@ function createdAt(payload: unknown): string {
   return date.toISOString();
 }
 
+function totalPrice(payload: unknown, side: "presentment_money" | "shop_money"): Money {
+  const money = field(field(payload, "total_price_set"), side);
+  const currency = text(field(money, "currency_code"), `total_price_set ${side} currency`);
+  return { minor: toMinor(text(field(money, "amount"), `total_price_set ${side} amount`), currency), currency };
+}
+
 /** Reads an orders/create message. */
 export function readShopifyOrder(payload: unknown): IncomingOrder {
-  const paid = field(field(payload, "total_price_set"), "presentment_money");
-  const currency = text(field(paid, "currency_code"), "total_price_set currency");
   const country = field(field(payload, "shipping_address"), "country_code");
   return {
     externalId: id(payload, "Order"),
-    amount: { minor: toMinor(text(field(paid, "amount"), "total_price_set amount"), currency), currency },
+    amount: totalPrice(payload, "presentment_money"),
+    shopAmount: totalPrice(payload, "shop_money"),
     country: typeof country === "string" && /^[A-Z]{2}$/.test(country) ? country : null,
     channel: field(payload, "source_name") === "pos" ? "pos" : "online",
     test: field(payload, "test") === true,

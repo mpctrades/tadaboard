@@ -3,6 +3,12 @@
 // - Money is a whole number in the smallest unit, plus the currency.
 // - Every query must filter by account.
 
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated"
+  importFileExtension = "ts"
+}
+
 datasource db {
   provider = "postgresql"
 }
@@ -108,7 +114,8 @@ model Order {
   amount          BigInt
   currency        String    @db.Char(3)
   /// The same amount in the account currency. The totals use this one.
-  displayAmount   BigInt
+  /// Null when we have no exchange rate: the order then does not count.
+  displayAmount   BigInt?
   displayCurrency String    @db.Char(3)
   /// Two letters, for example "FR".
   country         String?   @db.Char(2)
@@ -132,7 +139,7 @@ model Refund {
   orderId       String   @db.Uuid
   externalId    String
   amount        BigInt
-  displayAmount BigInt
+  displayAmount BigInt?
   createdAt     DateTime @db.Timestamptz(3)
   order         Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

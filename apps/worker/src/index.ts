@@ -1,4 +1,5 @@
 import { Socket } from "node:net";
+import { openDb } from "@tadaboard/db";
 import { readConfig, SALES_QUEUE, type SalesJob } from "@tadaboard/shared";
 import { Worker } from "bullmq";
 import { handleSale } from "./sales.ts";
@@ -25,9 +26,15 @@ const [postgres, redis] = await Promise.all([
 console.log(`PostgreSQL: ${postgres ? "ok" : "NOT REACHABLE"} | Redis: ${redis ? "ok" : "NOT REACHABLE"}`);
 if (!postgres || !redis) process.exit(1);
 
-const worker = new Worker<SalesJob>(SALES_QUEUE, (job) => handleSale(job.data), {
-  connection: { url: config.redisUrl },
-});
+const db = openDb(config.databaseUrl);
+const worker = new Worker<SalesJob>(
+  SALES_QUEUE,
+  async (job) => {
+    const result = await handleSale(db, job.data, config.countTestOrders);
+    console.log(`Sale ${result}: ${job.id}`);
+  },
+  { connection: { url: config.redisUrl } },
+);
 worker.on("error", (error) => console.error("Queue error:", error.message || error.name));
 worker.on("failed", (job, error) =>
   console.error(`Sale failed: ${job?.id}, attempt ${job?.attemptsMade}:`, error.message),
@@ -37,5 +44,5 @@ console.log("Worker ready");
 
 // Finishes the current sale before it stops.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
-  process.once(signal, () => void worker.close().then(() => process.exit(0)));
+  process.once(signal, () => void worker.close().then(() => db.$disconnect()).then(() => process.exit(0)));
 }

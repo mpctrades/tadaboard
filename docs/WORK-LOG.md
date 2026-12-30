@@ -2,6 +2,28 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A1-3, the sales engine (with Claude Code)
+
+### What was done
+
+- `apps/worker`: stores each order and refund once, and counts the day total in the time zone of the account.
+- `packages/db`: the database client, and a migration: an order without an exchange rate has no display amount.
+- `COUNT_TEST_ORDERS`: counts test orders on staging. The worker refuses to start with it in production.
+
+### Checked
+
+- 13 tests on a real PostgreSQL: the same order 3 times, 40 orders at once, test, cancelled and 0 orders, 23:59 and 00:01, a day of 25 hours, refunds, and other currencies.
+- The tests fail when the store lock or the time zone is removed from the code.
+- Website, queue, worker and database together, with signed fake messages: a refund before its order, then the same order 3 times. The total was right.
+
+### Not checked yet
+
+- A real Shopify order. The database has no store until A1-1, so the worker refuses real orders for now.
+
+### Next
+
+- A1-1: install the Shopify app, and store its token encrypted.
+
 ## 30 December 2026: C0-3, a small Google TV app (with Claude Code)
 
 ### What was done
