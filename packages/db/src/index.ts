@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/client.ts";
 
-export { changeTimeZone, countDay } from "./count.ts";
+export { changeTimeZone, countDay, moveStore } from "./count.ts";
 export { decrypt, encrypt } from "./secret.ts";
 export { readTotals } from "./totals.ts";
 

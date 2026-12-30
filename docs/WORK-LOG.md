@@ -2,6 +2,22 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: B1-2, the page of the stores (with Claude Code)
+
+### What was done
+
+- `apps/web`: the page "Stores": the status with a clear message, the name, the colour, and how to add a store.
+- `packages/db`: `moveStore` moves a store, its sales and its TVs to the account of its owner. New column `storeId` in `login_link`.
+
+### Checked
+
+- 7 new tests with a real PostgreSQL and a real Redis: the right day after the move, another currency, a store with its own owner, the TVs, and a new time zone at the same moment.
+- In Chrome, on a throwaway database: a second store added, a store in euros refused, a broken connection, a new name and colour.
+
+### Not checked yet
+
+- The form inside the real Shopify, with a real second store.
+
 ## 30 December 2026: B1-3, the page of the TVs (with Claude Code)
 
 ### What was done

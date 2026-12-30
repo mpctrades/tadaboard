@@ -2,7 +2,7 @@ import type { Db } from "@tadaboard/db";
 import { openTestDb } from "@tadaboard/db/test-db";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from "vitest";
-import { findUser, invite, linkEmail, logOut, openLink, readEmail, requestLogin, requestShopLogin, requireUser } from "./login.server.ts";
+import { findUser, invite, readLink, logOut, openLink, readEmail, requestLogin, requestShopLogin, requireUser } from "./login.server.ts";
 
 let db: Db;
 let remove: (() => Promise<void>) | undefined;
@@ -13,14 +13,19 @@ afterAll(() => remove?.());
 
 let mails: string[];
 let accountId: string;
+let storeId: string;
 // New addresses for each test: Redis remembers the tries for 10 minutes.
 let owner: string;
 let other: string;
 const addAccount = async (name: string) => (await db.account.create({ data: { name, timeZone: "Asia/Seoul", currency: "KRW" } })).id;
+const addStore = async (account: string, name: string) =>
+  (await db.store.create({ data: { accountId: account, platform: "SHOPIFY", domain: `${name}.myshopify.com`, name, colour: "#ffc83d" } })).id;
+const shop = () => ({ id: storeId, accountId });
 beforeEach(async () => {
   await db.account.deleteMany();
   await db.loginLink.deleteMany();
   accountId = await addAccount("seoul");
+  storeId = await addStore(accountId, "seoul");
   owner = `owner-${randomUUID()}@example.com`;
   other = `other-${randomUUID()}@example.com`;
   mails = [];
@@ -34,7 +39,7 @@ afterEach(() => {
 const lastToken = () => /token=([\w-]+)/.exec(mails.at(-1) ?? "")![1]!;
 const withCookie = (cookie: string | null) => new Request("https://x/", { headers: { Cookie: `a=1; ${cookie?.split(";")[0]}` } });
 const addOwner = async () => {
-  expect(await requestShopLogin(accountId, owner, "en", db)).toBe("sent");
+  expect(await requestShopLogin(shop(), owner, "en", db)).toBe("sent");
   return withCookie(await openLink(lastToken(), db));
 };
 
@@ -42,17 +47,17 @@ test("the first person from Shopify becomes the owner, then logs in with their e
   expect(await findUser(await addOwner(), db)).toMatchObject({ email: owner, role: "OWNER", accountId });
   await requestLogin(owner, "en", db);
   expect(mails).toHaveLength(2);
-  expect(await linkEmail(lastToken(), db)).toBe(owner);
+  expect(await readLink(lastToken(), db)).toEqual({ email: owner, store: null, currencies: null });
   const cookie = await openLink(lastToken(), db);
   expect(cookie).toMatch(/^session=[\w-]{43}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=2592000$/);
   expect(await findUser(withCookie(cookie), db)).toMatchObject({ email: owner });
 });
 
 test("a link works once, even with two clicks at the same moment", async () => {
-  await requestShopLogin(accountId, owner, "en", db);
+  await requestShopLogin(shop(), owner, "en", db);
   const cookies = await Promise.all([openLink(lastToken(), db), openLink(lastToken(), db), openLink(lastToken(), db)]);
   expect(cookies.filter(Boolean)).toHaveLength(1);
-  expect(await linkEmail(lastToken(), db)).toBeNull();
+  expect(await readLink(lastToken(), db)).toBeNull();
 });
 
 test("an old link and an old session do not work", async () => {
@@ -60,7 +65,7 @@ test("an old link and an old session do not work", async () => {
   await requestLogin(owner, "en", db);
   const past = { expiresAt: new Date(Date.now() - 1) };
   await db.loginLink.updateMany({ data: past });
-  expect(await linkEmail(lastToken(), db)).toBeNull();
+  expect(await readLink(lastToken(), db)).toBeNull();
   expect(await openLink(lastToken(), db)).toBeNull();
   await db.session.updateMany({ data: past });
   expect(await findUser(request, db)).toBeNull();
@@ -79,19 +84,20 @@ test("log out ends the session on the server", async () => {
 });
 
 test("an account has one first owner", async () => {
-  await requestShopLogin(accountId, owner, "en", db);
+  await requestShopLogin(shop(), owner, "en", db);
   const first = lastToken();
-  await requestShopLogin(accountId, other, "en", db);
+  await requestShopLogin(shop(), other, "en", db);
   const cookies = await Promise.all([openLink(first, db), openLink(lastToken(), db)]);
   expect(cookies.filter(Boolean)).toHaveLength(1);
   expect(await db.user.count()).toBe(1);
-  expect(await requestShopLogin(accountId, `new-${owner}`, "en", db)).toBe("ask-owner");
+  expect(await requestShopLogin(shop(), `new-${owner}`, "en", db)).toBe("ask-owner");
 });
 
-test("a person of another account cannot enter, and only their e-mail says why", async () => {
+test("a member of another account cannot enter, and only their e-mail says why", async () => {
   await addOwner();
+  await db.user.create({ data: { email: other, role: "MEMBER", accountId } });
   const busan = await addAccount("busan");
-  expect(await requestShopLogin(busan, owner, "en", db)).toBe("sent");
+  expect(await requestShopLogin({ id: await addStore(busan, "busan"), accountId: busan }, other, "en", db)).toBe("sent");
   expect(mails.at(-1)).toContain("another Tadaboard account");
   expect(mails.at(-1)).not.toContain("token=");
 });
@@ -125,7 +131,7 @@ test("the database holds no token", async () => {
 });
 
 test("in production: a secure cookie, and never a link in the log", async () => {
-  await requestShopLogin(accountId, owner, "en", db);
+  await requestShopLogin(shop(), owner, "en", db);
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("PUBLIC_URL", "https://tadaboard.example.com");
   expect(await openLink(lastToken(), db)).toMatch(/; Secure$/);

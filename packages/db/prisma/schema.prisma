@@ -66,8 +66,11 @@ model LoginLink {
   /// Only for a new person: the account they join, and their role.
   accountId String?  @db.Uuid
   role      Role?
+  /// Only for an owner: the store that joins their account.
+  storeId   String?  @db.Uuid
   expiresAt DateTime @db.Timestamptz(3)
   account   Account? @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  store     Store?   @relation(fields: [storeId], references: [id], onDelete: Cascade)
 
   @@index([accountId])
   @@index([email])
@@ -113,6 +116,7 @@ model Store {
   credential  Credential?
   orders      Order[]
   dailyTotals DailyTotal[]
+  loginLinks  LoginLink[]
 
   @@unique([platform, domain])
   @@index([accountId])

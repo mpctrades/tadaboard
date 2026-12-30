@@ -34,7 +34,7 @@ export async function readScreens(accountId: string, db: Db = database()): Promi
   return screens.map((screen, i) => ({ ...screen, online: online[i] !== null }));
 }
 
-const isId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
+export const isId = (id: unknown): id is string => typeof id === "string" && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id);
 
 /** Returns false when the name is wrong. */
 export async function renameScreen(accountId: string, id: unknown, name: unknown, db: Db = database()): Promise<boolean> {

@@ -5,7 +5,7 @@ export default [
   route("login", "routes/login.tsx"),
   route("login/link", "routes/login-link.tsx"),
   route("logout", "routes/logout.ts"),
-  layout("routes/dashboard.tsx", [route("account", "routes/account.tsx"), route("team", "routes/team.tsx"), route("screens", "routes/screens.tsx")]),
+  layout("routes/dashboard.tsx", [route("account", "routes/account.tsx"), route("team", "routes/team.tsx"), route("screens", "routes/screens.tsx"), route("stores", "routes/stores.tsx")]),
   route("api/tv/pair", "routes/tv-pair.ts"),
   route("api/tv/pair/status", "routes/tv-pair-status.ts"),
   route("api/tv/stream", "routes/tv-stream.ts"),

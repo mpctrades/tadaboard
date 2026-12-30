@@ -14,6 +14,7 @@ export default function Dashboard() {
         <strong>Tadaboard</strong>
         <nav>
           <NavLink to="/screens">{t.screens}</NavLink>
+          <NavLink to="/stores">{t.stores}</NavLink>
           <NavLink to="/account">{t.account}</NavLink>
           <NavLink to="/team">{t.team}</NavLink>
         </nav>
