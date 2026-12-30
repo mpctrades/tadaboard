@@ -33,6 +33,7 @@ GitHub runs the same three checks on every pull request.
 | apps/worker | Queue and sales engine | A |
 | apps/player | The TV screen | C |
 | packages/shared | Types and contracts | All |
+| packages/db | Database tables and migrations (Prisma) | A |
 | packages/themes | Theme engine and themes | C |
 | packages/connectors | Shopify, later WooCommerce | A |
 | docs | Decisions, progress, ideas, work log | All |

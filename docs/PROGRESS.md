@@ -6,8 +6,8 @@
 |---|---|---|
 | A0-1 | In progress | Skeleton written and on GitHub, CI passes, Docker test passes. Left: add `CLAUDE.md`, run on each Mac, review |
 | A0-2 | Not started | Needs Shopify Partner access |
-| A0-3 | Not started | |
-| A0-4 | In progress | Messages proposed, with fake data. Left: check against page 5 of the plan, team review, database schema |
+| A0-3 | Not started | Does the shipping country arrive without address access? Needs A0-2 |
+| A0-4 | In review | Messages match page 5, 11 tables match page 4. Left: review, and agreement of A, B and C on the messages |
 | A0-5 | Not started | Needs the server |
 | B0-1 to B0-3 | Not started | |
 | C0-1 to C0-3 | Not started | Need the demo themes file and the Google TV stick |

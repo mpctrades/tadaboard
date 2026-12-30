@@ -2,6 +2,33 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A0-4, messages and database from the war plan (with Claude Code)
+
+### What was done
+
+- The first messages were written before reading page 5 of the plan, and were wrong. They now match it: 6 message types, two amounts for each sale, totals inside the sale, and the types of the pairing routes.
+- The TV screen uses the new messages. It ignores a sale it has already shown, and shows the country.
+- `packages/db`: the 11 tables of page 4 and the first migration, with Prisma 7.
+- `npm run db:migrate` applies the migrations. `./start.sh` now does it at each start.
+
+### Checked
+
+- A test compares the fake sales with the example of page 5.
+- The migration on an empty PostgreSQL 16. A second run changes nothing, and the tables match the schema file.
+- With sample orders in Seoul time: 23:59 and 00:01 are two days, test, cancelled and 0-amount orders do not count, a refund lowers its own day, a EUR order adds won, and the same order cannot be saved twice.
+- Deleting an account deletes its stores, orders, refunds and settings.
+- Type check, tests and build. The screen in Chrome.
+
+### Not checked yet
+
+- The agreement of A, B and C on the messages, which the plan asks for.
+- A real TV.
+
+### Next
+
+- A0-2: the Shopify test app. It needs Shopify Partner access.
+- The Prisma client is not installed yet. Add it when the worker first reads or writes orders.
+
 ## 30 December 2026: TV screen plays the fake sales (with Claude Code)
 
 ### What was done
