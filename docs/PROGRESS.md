@@ -17,5 +17,6 @@
 
 | Task | Status | Note |
 |---|---|---|
+| A1-1 | In review | Install, uninstall and reinstall worked on the real test store on 30 December. Left: review |
 | A1-2 | In review | A real order and a real refund from the test store went through the queue to the worker on 30 December. Left: review |
-| A1-3 | In review | Orders and refunds are stored once, and the day totals are counted. Left: a real order (needs A1-1, which creates the store), review |
+| A1-3 | In review | Orders and refunds are stored once, and the day totals are counted. A real order was stored and counted on 30 December. Left: review |

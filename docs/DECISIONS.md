@@ -61,6 +61,15 @@
 - The refund of an order that does not count does not lower the total.
 - The tests of the sales engine use a real PostgreSQL, also in CI. On a Mac, Docker must run.
 
+## Made during A1-1 (to confirm in review)
+
+- The merchant opens our page inside Shopify, and the page connects the store. We use token exchange, the way Shopify asks for this kind of app.
+- Shopify now requires tokens that expire: 1 hour, plus a refresh token of 90 days. We store both. The code that refreshes them arrives with A2-1, the first task that needs it.
+- The tokens are encrypted with AES-256-GCM. The key is `TOKEN_KEY`, in `.env` only. If it is lost, every store must connect again.
+- Each opening of the page renews the token, and restores the order messages if some are missing.
+- The first installation creates the account, with the name, currency and time zone of the shop. Later installations keep the account, its sales and what the user changed.
+- After an uninstall, the token is deleted at once. The sales stay until Shopify asks to erase them (A3-2).
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

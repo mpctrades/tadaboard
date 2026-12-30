@@ -2,6 +2,35 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A1-1, connect a Shopify store (with Claude Code)
+
+### What was done
+
+- `apps/web`: the page inside Shopify (English and French), the connection of a store, and the uninstall message.
+- `packages/connectors`: the check of the Shopify ID token, the token exchange, and the order messages of a store.
+- `packages/db`: encryption of the tokens. A migration stores when a store was connected.
+- `start.sh` writes a new `TOKEN_KEY` in `.env` when there is none.
+
+### Checked
+
+- 12 tests, most with a fake Shopify and a real PostgreSQL: install, open again, 3 tabs at once, uninstall, reinstall, a late uninstall message, false tokens, and errors at Shopify.
+- The tests fail when the lock or the date check is removed from the code.
+- No token in the log, and none readable in the database.
+- On the real test store: install, then an order of 45,000 KRW stored and counted in the total of the day, then uninstall (token deleted, order kept), then reinstall (same store, new token, messages on again).
+
+### Good to know
+
+- Shopify asks for a passkey before it releases a new version of the app.
+- The test app opens `/shopify` at the address of the tunnel. When the tunnel is off, the page does not open and orders do not arrive. If Shopify has removed the messages after many failures, opening the page puts them back.
+
+### Not checked yet
+
+- A store outside our Shopify organization.
+
+### Next
+
+- A1-4: the live stream to the TV.
+
 ## 30 December 2026: A1-3, the sales engine (with Claude Code)
 
 ### What was done
