@@ -131,6 +131,12 @@
 - The form for the login e-mail shows only until the account has an owner.
 - The page shows no e-mail, no name of a person and no sales, because everyone who can open the app in Shopify sees it.
 
+## Made during C1-3 (to confirm in review)
+
+- A sale shows for 5 seconds. The sales that arrive during this time wait, then show together as one big sale: their sum, their number and their countries.
+- The first sale never waits. Another one can wait up to 5.5 seconds, but the day total changes at once.
+- One sound for each card, not for each sale. The big sale has a longer sound.
+
 ## Questions for Arthur
 
 1. If one account has several Shopify stores, which store pays?

@@ -2,6 +2,22 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: C1-3, many sales at once (with Claude Code)
+
+### What was done
+
+- `apps/player`: `sale-queue.ts` shows one sale at a time, and groups the sales that wait. The themes will use it too.
+- The demo with fake sales (`?demo`) now ends with 10 sales in 5 seconds.
+
+### Checked
+
+- 4 new tests of the queue.
+- Test 10 of the plan, on a throwaway database: 10 signed orders in 4.9 seconds, through the website, the queue and the worker, to the player in Chrome. One first sale, one big sale of 9, the right total.
+
+### Not checked yet
+
+- A real Google TV and its loudspeaker.
+
 ## 30 December 2026: B1-4, the page inside Shopify (with Claude Code)
 
 ### What was done
