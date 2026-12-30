@@ -11,3 +11,9 @@
 | A0-5 | Not started | Needs the server |
 | B0-1 to B0-3 | Not started | |
 | C0-1 to C0-3 | Not started | Need the demo themes file and the Google TV stick |
+
+## Sprint 1
+
+| Task | Status | Note |
+|---|---|---|
+| A1-2 | In review | A real order and a real refund from the test store went through the queue to the worker on 30 December. Left: review |

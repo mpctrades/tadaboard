@@ -1,0 +1,33 @@
+import type { Money } from "./messages.ts";
+
+// What the website puts in the queue for the worker. It stays in Redis for
+// some days, so the rule applies here too: no name, e-mail, phone or street.
+
+export const SALES_QUEUE = "sales";
+
+export type IncomingOrder = {
+  externalId: string;
+  /** Paid by the customer. */
+  amount: Money;
+  /** Two letters, for example "FR". */
+  country: string | null;
+  channel: "online" | "pos";
+  test: boolean;
+  /** ISO 8601 in UTC. */
+  createdAt: string;
+};
+
+export type IncomingRefund = {
+  externalId: string;
+  orderExternalId: string;
+  /** Given back to the customer, in the currency the customer paid. */
+  amount: Money;
+  /** ISO 8601 in UTC. */
+  createdAt: string;
+};
+
+export type SalesJob = {
+  platform: "shopify";
+  /** For example "demo.myshopify.com". */
+  storeDomain: string;
+} & ({ type: "order"; order: IncomingOrder } | { type: "refund"; refund: IncomingRefund });

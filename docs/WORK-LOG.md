@@ -2,6 +2,33 @@
 
 What was done, why, and how it was checked. Newest first.
 
+## 30 December 2026: A1-2, orders and refunds in the queue (with Claude Code)
+
+### What was done
+
+- `apps/web`: one shared check for all Shopify messages, a new address for refunds, and the queue.
+- `apps/worker`: takes each order and refund from the queue, and logs it. A1-3 will store it.
+- `packages/connectors`: reads a refund. `packages/shared`: the type of a queue message.
+
+### Checked
+
+- Tests: false signatures never enter the queue, no customer detail in the queue or the log, refunds without money, and the queue being down.
+- Signed fake messages on a running website, worker and Redis: the same order sent 3 times and the same refund sent twice were each handled once.
+- With Redis stopped, the website answered 503 after 3 seconds. When Redis came back, the same order was accepted, and queued once.
+- From the Shopify test store: a real order of 45,000 KRW and a real refund of 20,000 KRW reached the worker, with no customer detail in Redis or the logs. The test connection was removed after the test.
+
+### Good to know
+
+- The example refund on shopify.dev has no currency. The real one has it.
+
+### Not checked yet
+
+- A refund in another currency, and a refund paid back by a real payment provider.
+
+### Next
+
+- A1-3: store the sales, and count the day totals.
+
 ## 30 December 2026: A0-2, receive a Shopify order (with Claude Code)
 
 ### What was done

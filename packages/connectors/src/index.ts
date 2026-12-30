@@ -1,2 +1,2 @@
 // Store connectors: Shopify first, WooCommerce later.
-export { isFromShopify, readShopifyOrder, type ShopifyOrder } from "./shopify.ts";
+export { isFromShopify, parseShopifyJson, readShopifyOrder, readShopifyRefund } from "./shopify.ts";

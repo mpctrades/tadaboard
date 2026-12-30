@@ -7,5 +7,9 @@
     "dev": "tsx watch --env-file=../../.env src/index.ts",
     "typecheck": "tsc -p ."
   },
-  "dependencies": { "@tadaboard/shared": "*" }
+  "dependencies": {
+    "@tadaboard/shared": "*",
+    "bullmq": "^6.9.8",
+    "ioredis": "^5.11.1"
+  }
 }

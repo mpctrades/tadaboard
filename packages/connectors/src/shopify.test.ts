@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { isFromShopify, readShopifyOrder, toMinor } from "./shopify.ts";
+import { isFromShopify, parseShopifyJson, readShopifyOrder, readShopifyRefund, toMinor } from "./shopify.ts";
 
 test("accepts only the signature made with our secret", () => {
   const body = Buffer.from('{"price":"₩1"}');
@@ -56,4 +56,30 @@ test("refuses an order it cannot read, and names only the field", () => {
   expect(() => readShopifyOrder({ ...order, total_price_set: null })).toThrow("total_price_set");
   expect(() => readShopifyOrder({ ...order, created_at: "soon" })).toThrow("created_at");
   expect(() => readShopifyOrder([])).toThrow();
+});
+
+const transaction = { kind: "refund", status: "success", amount: "20.50", currency: "EUR" };
+const refundJson = (transactions: unknown[]) =>
+  `{"admin_graphql_api_id":"gid://shopify/Refund/890088186047892319","order_id":820982911946154508,
+    "created_at":"2027-01-05T09:00:00+09:00","transactions":${JSON.stringify(transactions)}}`;
+const readRefund = (...transactions: unknown[]) => readShopifyRefund(parseShopifyJson(refundJson(transactions)));
+
+test("reads a refund, and keeps every digit of the order id", () => {
+  expect(readRefund(transaction, { ...transaction, status: "pending", amount: "1.00" })).toEqual({
+    externalId: "gid://shopify/Refund/890088186047892319",
+    orderExternalId: "gid://shopify/Order/820982911946154508",
+    amount: { minor: 2150, currency: "EUR" },
+    createdAt: "2027-01-05T00:00:00.000Z",
+  });
+});
+
+test("a refund that gives no money back is not a refund for us", () => {
+  expect(readRefund()).toBeNull();
+  expect(readRefund({ ...transaction, status: "failure" }, { ...transaction, kind: "sale" })).toBeNull();
+  expect(readRefund({ ...transaction, amount: "0.00" })).toBeNull();
+});
+
+test("never guesses the currency of a refund", () => {
+  expect(() => readRefund({ ...transaction, currency: null })).toThrow("currency");
+  expect(() => readRefund(transaction, { ...transaction, currency: "USD" })).toThrow("currency");
 });
